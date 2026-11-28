@@ -1165,7 +1165,6 @@
         return f;
       }
 
-      // Click-free parameter retrigger across Chrome, Firefox, and Safari/WebKit
       function smoothRetrigger(param, time) {
         if (typeof param.cancelAndHoldAtTime === "function") {
           try {
@@ -1192,6 +1191,18 @@
         for (let i = 0; i < samples; i++) {
           const x = (i * 2) / (samples - 1) - 1;
           curve[i] = Math.tanh(x * drive) / norm;
+        }
+        return curve;
+      }
+
+      // C1-continuous soft safety ceiling (domain u in [-1,1] represents x * 0.5; postGain 2.0 restores unity)
+      function makeSafetyClipCurve(samples = 4096) {
+        const curve = new Float32Array(samples);
+        for (let i = 0; i < samples; i++) {
+          const u = (i * 2) / (samples - 1) - 1;
+          const au = Math.abs(u);
+          const out = au <= 0.35 ? au : 0.35 + 0.14 * Math.tanh((au - 0.35) / 0.14);
+          curve[i] = (u < 0 ? -1 : 1) * out;
         }
         return curve;
       }
@@ -1276,40 +1287,40 @@
         ctx = new AudioCtx();
 
         const engineBus = ctx.createGain();
-        engineBus.gain.value = 0.60;
+        engineBus.gain.value = 0.56;
 
         const subClean = ctx.createBiquadFilter();
         subClean.type = "highpass";
-        subClean.frequency.value = 34;
+        subClean.frequency.value = 42;
         subClean.Q.value = 0.7;
 
-        const lowPunch = ctx.createBiquadFilter();
-        lowPunch.type = "lowshelf";
-        lowPunch.frequency.value = 88;
-        lowPunch.gain.value = 1.4;
+        const lowControl = ctx.createBiquadFilter();
+        lowControl.type = "lowshelf";
+        lowControl.frequency.value = 110;
+        lowControl.gain.value = -1.2;
 
         const airSmooth = ctx.createBiquadFilter();
         airSmooth.type = "highshelf";
-        airSmooth.frequency.value = 9500;
-        airSmooth.gain.value = -2.6;
+        airSmooth.frequency.value = 9200;
+        airSmooth.gain.value = -2.8;
 
         const glueComp = ctx.createDynamicsCompressor();
-        glueComp.threshold.value = -14;
-        glueComp.knee.value = 20;
-        glueComp.ratio.value = 2.6;
-        glueComp.attack.value = 0.015;
-        glueComp.release.value = 0.16;
+        glueComp.threshold.value = -10;
+        glueComp.knee.value = 24;
+        glueComp.ratio.value = 2.0;
+        glueComp.attack.value = 0.028;
+        glueComp.release.value = 0.26;
 
         const spaceHp = ctx.createBiquadFilter();
         spaceHp.type = "highpass";
-        spaceHp.frequency.value = 280;
+        spaceHp.frequency.value = 340;
         const spaceLp = ctx.createBiquadFilter();
         spaceLp.type = "lowpass";
-        spaceLp.frequency.value = 3200;
+        spaceLp.frequency.value = 3000;
         const delayL = ctx.createDelay(0.05); delayL.delayTime.value = 0.013;
         const delayR = ctx.createDelay(0.05); delayR.delayTime.value = 0.022;
         const spaceMerger = ctx.createChannelMerger(2);
-        const spaceLevel = ctx.createGain(); spaceLevel.gain.value = 0.11;
+        const spaceLevel = ctx.createGain(); spaceLevel.gain.value = 0.10;
 
         glueComp.connect(spaceHp);
         spaceHp.connect(spaceLp);
@@ -1320,14 +1331,22 @@
         spaceMerger.connect(spaceLevel);
 
         const peakLimiter = ctx.createDynamicsCompressor();
-        peakLimiter.threshold.value = -1.5;
-        peakLimiter.knee.value = 6;
-        peakLimiter.ratio.value = 16;
-        peakLimiter.attack.value = 0.002;
-        peakLimiter.release.value = 0.10;
+        peakLimiter.threshold.value = -3.5;
+        peakLimiter.knee.value = 12;
+        peakLimiter.ratio.value = 4.0;
+        peakLimiter.attack.value = 0.012;
+        peakLimiter.release.value = 0.22;
+
+        const safetyPre = ctx.createGain();
+        safetyPre.gain.value = 0.5;
+        const safetyClipper = ctx.createWaveShaper();
+        safetyClipper.curve = makeSafetyClipCurve(4096);
+        safetyClipper.oversample = "2x";
+        const safetyPost = ctx.createGain();
+        safetyPost.gain.value = 2.0;
 
         const masterGain = ctx.createGain();
-        masterGain.gain.value = 0.84;
+        masterGain.gain.value = 0.88;
 
         const analyser = ctx.createAnalyser();
         analyser.fftSize = 512;
@@ -1335,12 +1354,15 @@
         const audioDest = ctx.createMediaStreamDestination();
 
         engineBus.connect(subClean);
-        subClean.connect(lowPunch);
-        lowPunch.connect(airSmooth);
+        subClean.connect(lowControl);
+        lowControl.connect(airSmooth);
         airSmooth.connect(glueComp);
         glueComp.connect(peakLimiter);
         spaceLevel.connect(peakLimiter);
-        peakLimiter.connect(masterGain);
+        peakLimiter.connect(safetyPre);
+        safetyPre.connect(safetyClipper);
+        safetyClipper.connect(safetyPost);
+        safetyPost.connect(masterGain);
         masterGain.connect(analyser);
         masterGain.connect(ctx.destination);
         masterGain.connect(audioDest);
@@ -1374,8 +1396,11 @@
         modSineG.connect(modSum); modTriG.connect(modSum);
 
         const modFbDelay = ctx.createDelay(0.05); modFbDelay.delayTime.value = 0.002;
+        const modFbLp = ctx.createBiquadFilter(); modFbLp.type = "lowpass"; modFbLp.frequency.value = 1600;
         const modFbGain = ctx.createGain(); modFbGain.gain.value = 0;
-        modSum.connect(modFbDelay); modFbDelay.connect(modFbGain);
+        modSum.connect(modFbDelay);
+        modFbDelay.connect(modFbLp);
+        modFbLp.connect(modFbGain);
         modFbGain.connect(modOsc.frequency);
         modFbGain.connect(modOscTri.frequency);
 
@@ -1397,21 +1422,24 @@
         const foldDrive = ctx.createGain(); foldDrive.gain.value = 0.25;
         const foldShaper = ctx.createWaveShaper(); foldShaper.curve = makeFoldCurve(2.2); foldShaper.oversample = "4x";
         const foldComp = ctx.createGain(); foldComp.gain.value = 0.72;
-        preFold.connect(foldDrive); foldDrive.connect(foldShaper); foldShaper.connect(foldComp);
+        const dcBlock = ctx.createBiquadFilter(); dcBlock.type = "highpass"; dcBlock.frequency.value = 34; dcBlock.Q.value = 0.7;
+        preFold.connect(foldDrive); foldDrive.connect(foldShaper); foldShaper.connect(foldComp); foldComp.connect(dcBlock);
 
-        const subGain = ctx.createGain(); subGain.gain.value = 0.28;
+        const subGain = ctx.createGain(); subGain.gain.value = 0.24;
         subOsc.connect(subGain);
 
         const combDry = ctx.createGain();
         const combDelay = ctx.createDelay(0.1); combDelay.delayTime.value = 0.008;
-        const combDamp = ctx.createBiquadFilter(); combDamp.type = "lowpass"; combDamp.frequency.value = 3800;
+        const combHp = ctx.createBiquadFilter(); combHp.type = "highpass"; combHp.frequency.value = 120;
+        const combDamp = ctx.createBiquadFilter(); combDamp.type = "lowpass"; combDamp.frequency.value = 3400;
         const combFb = ctx.createGain(); combFb.gain.value = 0;
         const combWet = ctx.createGain(); combWet.gain.value = 0;
 
-        foldComp.connect(combDry);
+        dcBlock.connect(combDry);
         subGain.connect(combDry);
-        foldComp.connect(combDelay);
-        combDelay.connect(combDamp);
+        dcBlock.connect(combDelay);
+        combDelay.connect(combHp);
+        combHp.connect(combDamp);
         combDamp.connect(combFb);
         combFb.connect(combDelay);
         combDamp.connect(combWet);
@@ -1419,15 +1447,25 @@
         const filter = ctx.createBiquadFilter(); filter.type = "lowpass"; filter.frequency.value = 3600;
         combDry.connect(filter); combWet.connect(filter);
 
+        const resComp = ctx.createGain(); resComp.gain.value = 0.85;
+        const voicePre = ctx.createGain(); voicePre.gain.value = 0.5;
+        const voiceClip = ctx.createWaveShaper(); voiceClip.curve = makeSafetyClipCurve(4096); voiceClip.oversample = "2x";
+        const voicePost = ctx.createGain(); voicePost.gain.value = 2.0;
+
         const vca = ctx.createGain(); vca.gain.value = 0;
-        filter.connect(vca); vca.connect(dest);
+        filter.connect(resComp);
+        resComp.connect(voicePre);
+        voicePre.connect(voiceClip);
+        voiceClip.connect(voicePost);
+        voicePost.connect(vca);
+        vca.connect(dest);
 
         carrier.start(); subOsc.start(); modOsc.start(); modOscTri.start(); ringOsc.start();
 
         engAudio.hybrid = {
           carrier, subOsc, subGain, modOsc, modOscTri, modSineG, modTriG,
           ringOsc, modFbGain, fmGain, dryGain, ringWet,
-          foldDrive, foldComp, combDelay, combFb, combDry, combWet, filter, vca
+          foldDrive, foldComp, combDelay, combFb, combDry, combWet, filter, resComp, vca
         };
       }
 
@@ -1449,7 +1487,7 @@
         modBus.connect(modGain); modGain.connect(principal.frequency);
 
         const symSource = ctx.createConstantSource(); symSource.offset.value = 0;
-        const symGain = ctx.createGain(); symGain.gain.value = 0.26;
+        const symGain = ctx.createGain(); symGain.gain.value = 0.24;
         symSource.connect(symGain);
 
         const preFold = ctx.createGain(); preFold.gain.value = 0.35;
@@ -1465,9 +1503,10 @@
 
         const dcBlock = ctx.createBiquadFilter();
         dcBlock.type = "highpass";
-        dcBlock.frequency.value = 30;
+        dcBlock.frequency.value = 38;
+        dcBlock.Q.value = 0.7;
 
-        const foldOut = ctx.createGain(); foldOut.gain.value = 0.68;
+        const foldOut = ctx.createGain(); foldOut.gain.value = 0.64;
         foldSum.connect(folder); folder.connect(dcBlock); dcBlock.connect(foldOut);
 
         const amBase = ctx.createGain(); amBase.gain.value = 1.0;
@@ -1476,7 +1515,7 @@
         amModGain.connect(amBase.gain);
         foldOut.connect(amBase);
 
-        const subGain = ctx.createGain(); subGain.gain.value = 0.25;
+        const subGain = ctx.createGain(); subGain.gain.value = 0.22;
         subOsc.connect(subGain);
 
         const lpgFilter = ctx.createBiquadFilter();
@@ -1487,19 +1526,28 @@
         amBase.connect(lpgFilter);
         subGain.connect(lpgFilter);
 
+        const lpgComp = ctx.createGain(); lpgComp.gain.value = 0.86;
+        const voicePre = ctx.createGain(); voicePre.gain.value = 0.5;
+        const voiceClip = ctx.createWaveShaper(); voiceClip.curve = makeSafetyClipCurve(4096); voiceClip.oversample = "2x";
+        const voicePost = ctx.createGain(); voicePost.gain.value = 2.0;
+
         const vca = ctx.createGain(); vca.gain.value = 0;
-        lpgFilter.connect(vca);
+        lpgFilter.connect(lpgComp);
+        lpgComp.connect(voicePre);
+        voicePre.connect(voiceClip);
+        voiceClip.connect(voicePost);
+        voicePost.connect(vca);
         vca.connect(dest);
 
         principal.start(); modOsc.start(); modTri.start(); subOsc.start(); symSource.start();
 
         engAudio.buchla = {
           principal, modOsc, modTri, modSineG, modTriG, subOsc,
-          modGain, amModGain, symSource, preFold, subGain, lpgFilter, vca
+          modGain, amModGain, symSource, preFold, subGain, lpgFilter, lpgComp, vca
         };
       }
 
-      /* --- ENGINE 2: RINGS PM (POLYPHONIC MODAL + EXACT KARPLUS-STRONG, ZERO LEAKAGE) --- */
+      /* --- ENGINE 2: RINGS PM (POLYPHONIC MODAL + EXACT KARPLUS-STRONG) --- */
       function buildRingsEngine(dest) {
         const woodBody = ctx.createBiquadFilter();
         woodBody.type = "peaking";
@@ -1550,7 +1598,6 @@
         const ring = new Float32Array(ringLen);
         const raw = new Float32Array(ringLen);
 
-        // Warm noise + mallet thump excitation
         let lpEx = 0;
         const exLpCoeff = 0.22 + (bright * 0.45 + mallet * 0.33);
         for (let i = 0; i < ringLen; i++) {
@@ -1560,7 +1607,6 @@
           raw[i] = lpEx * (0.65 + mallet * 0.35) + pulse;
         }
 
-        // Pluck-position comb filter + peak normalization so loudness is consistent across all notes
         const combOff = Math.max(1, Math.round(P * (0.08 + position * 0.42)));
         let peak = 0.001;
         for (let i = 0; i < ringLen; i++) {
@@ -1600,7 +1646,6 @@
           out[i] = nextS;
         }
 
-        // Optional sympathetic second detuned string
         if (symp > 0.03) {
           const P2 = Math.max(4, P / (1 + 0.0035 + symp * 0.008));
           const ring2Len = Math.ceil(P2) + 4;
@@ -1624,7 +1669,6 @@
           }
         }
 
-        // Smooth 3ms fade-in & 24ms fade-out
         const fadeIn = Math.min(totalSamples >> 2, Math.floor(sr * 0.003));
         const fadeOut = Math.min(totalSamples >> 1, Math.floor(sr * 0.024));
         for (let i = 0; i < fadeIn; i++) out[i] *= i / fadeIn;
@@ -1639,11 +1683,9 @@
         const a = engAudio.rings;
         if (!a) return;
 
-        // Ensure Rings master bus is open smoothly
         smoothRetrigger(a.vca.gain, time);
         a.vca.gain.setTargetAtTime(1.0, time, 0.008);
 
-        // Cap polyphony at 6 voices; smoothly fade out oldest if exceeded
         while (ringsVoices.length >= 6) {
           const old = ringsVoices.shift();
           try {
@@ -1679,7 +1721,6 @@
 
         const activeSources = [];
 
-        // 1. Karplus-Strong String component
         if (stringMix > 0.02) {
           const ksBuf = createKarplusStringBuffer(freq, totalDur, {
             bright, damping, position, inharm, symp, mallet
@@ -1695,7 +1736,6 @@
           activeSources.push(strSrc);
         }
 
-        // 2. Modal Resonator 5-Partial Bank
         if (stringMix < 0.98) {
           const fifth = [0.5, 1.0, 1.5, 2.0, 3.0];
           const harm  = [1.0, 2.0, 3.0, 4.0, 5.0];
@@ -1744,7 +1784,6 @@
           }
         }
 
-        // 3. Mallet / Bow Exciter Transient
         if (mallet > 0.05 || noiseTail > 0.04) {
           const excDur = Math.min(totalDur * 0.7, 0.018 + (1 - mallet) * 0.025 + noiseTail * 0.24 + atk * 0.35);
           const excSrc = ctx.createBufferSource();
@@ -1782,7 +1821,6 @@
         };
         ringsVoices.push(voice);
 
-        // Automatic self-cleanup when voice finishes
         setTimeout(() => {
           const idx = ringsVoices.indexOf(voice);
           if (idx !== -1) ringsVoices.splice(idx, 1);
@@ -1908,30 +1946,31 @@
           a.modSineG.gain.setTargetAtTime(1 - modShape, t, tc);
           a.modTriG.gain.setTargetAtTime(modShape, t, tc);
 
-          a.fmGain.gain.setTargetAtTime(refFreq * Math.pow(fmIndex, 1.5) * 3.0, t, tc);
-          a.modFbGain.gain.setTargetAtTime(refFreq * ringFb * 0.22, t, tc);
+          a.fmGain.gain.setTargetAtTime(refFreq * Math.pow(fmIndex, 1.45) * 2.2, t, tc);
+          a.modFbGain.gain.setTargetAtTime(refFreq * ringFb * 0.10, t, tc);
 
           a.ringOsc.frequency.setTargetAtTime(refFreq * 0.502, t, tc);
-          a.dryGain.gain.setTargetAtTime(0.86 - ringFb * 0.36, t, tc);
-          a.ringWet.gain.setTargetAtTime(ringFb * 0.42, t, tc);
+          a.dryGain.gain.setTargetAtTime(0.84 - ringFb * 0.34, t, tc);
+          a.ringWet.gain.setTargetAtTime(ringFb * 0.38, t, tc);
 
-          a.foldDrive.gain.setTargetAtTime(0.16 + Math.pow(fold, 1.3) * 0.54, t, tc);
-          a.foldComp.gain.setTargetAtTime(0.95 - fold * 0.25, t, tc);
-          a.subGain.gain.setTargetAtTime(subLevel * 0.45, t, tc);
+          a.foldDrive.gain.setTargetAtTime(0.15 + Math.pow(fold, 1.25) * 0.46, t, tc);
+          a.foldComp.gain.setTargetAtTime(0.92 - fold * 0.28, t, tc);
+          a.subGain.gain.setTargetAtTime(subLevel * 0.34, t, tc);
 
           const combTime = Math.max(0.0014, Math.min(0.035, (1 / refFreq) * (0.5 + (1 - comb) * 1.4)));
           a.combDelay.delayTime.setTargetAtTime(combTime, t, 0.045);
-          a.combFb.gain.setTargetAtTime(comb * 0.72, t, tc);
-          a.combDry.gain.setTargetAtTime(1 - comb * 0.30, t, tc);
-          a.combWet.gain.setTargetAtTime(comb * 0.65, t, tc);
+          a.combFb.gain.setTargetAtTime(comb * 0.56, t, tc);
+          a.combDry.gain.setTargetAtTime(1 - comb * 0.25, t, tc);
+          a.combWet.gain.setTargetAtTime(comb * 0.42, t, tc);
 
           a.filter.frequency.setTargetAtTime(cutoff, t, tc);
           a.filter.Q.setTargetAtTime(reso, t, tc);
+          a.resComp.gain.setTargetAtTime(1.0 / (1 + reso * 0.085), t, tc);
         }
         else if (state.engineId === "buchla") {
           const a = engAudio.buchla;
           const timbre   = getEffectiveParam("timbre");
-          const sym      = (getEffectiveParam("symmetry") - 0.5) * 0.9;
+          const sym      = (getEffectiveParam("symmetry") - 0.5) * 0.72;
           const modDep   = getEffectiveParam("modDepth");
           const modRat   = getRatioVal(getEffectiveParam("modRatio"), BUCHLA_RATIOS);
           const amDepth  = getEffectiveParam("amDepth");
@@ -1943,12 +1982,13 @@
           a.modTri.frequency.setTargetAtTime(refFreq * modRat, t, tc);
           a.modSineG.gain.setTargetAtTime(1 - modShape, t, tc);
           a.modTriG.gain.setTargetAtTime(modShape, t, tc);
-          a.modGain.gain.setTargetAtTime(refFreq * Math.pow(modDep, 1.4) * 2.6, t, tc);
-          a.amModGain.gain.setTargetAtTime(amDepth * 0.35, t, tc);
+          a.modGain.gain.setTargetAtTime(refFreq * Math.pow(modDep, 1.4) * 2.1, t, tc);
+          a.amModGain.gain.setTargetAtTime(amDepth * 0.28, t, tc);
           a.symSource.offset.setTargetAtTime(sym, t, tc);
-          a.preFold.gain.setTargetAtTime(0.16 + Math.pow(timbre, 1.3) * 0.48, t, tc);
-          a.subGain.gain.setTargetAtTime(subMix * 0.52, t, tc);
+          a.preFold.gain.setTargetAtTime(0.16 + Math.pow(timbre, 1.25) * 0.44, t, tc);
+          a.subGain.gain.setTargetAtTime(subMix * 0.36, t, tc);
           a.lpgFilter.Q.setTargetAtTime(reso, t, tc);
+          a.lpgComp.gain.setTargetAtTime(1.0 / (1 + reso * 0.10), t, tc);
         }
         else if (state.engineId === "rings") {
           const a = engAudio.rings;
@@ -1994,7 +2034,7 @@
           a.driveGain.gain.setTargetAtTime(0.82 + drive * 0.65, t, tc);
           a.filter2.Q.setTargetAtTime(reso, t, tc);
           a.filter1.Q.setTargetAtTime(0.7 + reso * 0.12, t, tc);
-          a.resComp.gain.setTargetAtTime(1.0 / (1 + reso * 0.045), t, tc);
+          a.resComp.gain.setTargetAtTime(1.0 / (1 + reso * 0.08), t, tc);
           if (!state.running) {
             a.filter1.frequency.setTargetAtTime(cutoff, t, tc);
             a.filter2.frequency.setTargetAtTime(cutoff, t, tc);
@@ -2023,18 +2063,18 @@
           a.subOsc.frequency.setTargetAtTime(freq * 0.5, time, 0.008);
           a.modOsc.frequency.setTargetAtTime(freq * fmRatio, time, 0.008);
           a.modOscTri.frequency.setTargetAtTime(freq * fmRatio, time, 0.008);
-          a.fmGain.gain.setTargetAtTime(freq * Math.pow(fmIndex, 1.5) * 3.0, time, 0.008);
+          a.fmGain.gain.setTargetAtTime(freq * Math.pow(fmIndex, 1.45) * 2.2, time, 0.008);
           a.ringOsc.frequency.setTargetAtTime(freq * 0.502, time, 0.008);
 
           const A = getAttackSec(getEffectiveParam("attack"));
           const D = getDecaySec(getEffectiveParam("decay"));
-          const S = Math.max(0.001, getEffectiveParam("sustain") * 0.85);
+          const S = Math.max(0.001, getEffectiveParam("sustain") * 0.68);
           const gateLen = stepDur * 0.68;
           const atkEnd = time + Math.min(A, gateLen * 0.78);
 
           const vca = a.vca.gain;
           smoothRetrigger(vca, time);
-          vca.setTargetAtTime(1.03, time, Math.max(0.004, A * 0.36));
+          vca.setTargetAtTime(0.78, time, Math.max(0.004, A * 0.36));
           vca.setTargetAtTime(S, atkEnd, Math.max(0.014, D * 0.35));
           vca.setTargetAtTime(0.0001, Math.max(time + gateLen, atkEnd + 0.004), 0.035 + D * 0.18);
         }
@@ -2048,16 +2088,16 @@
           a.subOsc.frequency.setTargetAtTime(freq * 0.5, time, glide);
           a.modOsc.frequency.setTargetAtTime(freq * modRat, time, glide);
           a.modTri.frequency.setTargetAtTime(freq * modRat, time, glide);
-          a.modGain.gain.setTargetAtTime(freq * Math.pow(modDep, 1.4) * 2.6, time, 0.008);
+          a.modGain.gain.setTargetAtTime(freq * Math.pow(modDep, 1.4) * 2.1, time, 0.008);
 
           const strike = getEffectiveParam("strike");
           const baseCut = getCutoffHz(getEffectiveParam("cutoff"));
           const lpgDecay = 0.05 + Math.pow(getEffectiveParam("decay"), 1.8) * 1.55;
           const hold = getEffectiveParam("sustain") * 0.65;
-          const atk = 0.011 + (1 - strike) * 0.045;
+          const atk = 0.012 + (1 - strike) * 0.045;
           const gateLen = stepDur * 0.58;
-          const peakCut = Math.min(9500, baseCut * (0.75 + strike * 1.40));
-          const holdCut = Math.max(120, baseCut * (0.15 + hold * 0.45));
+          const peakCut = Math.min(8800, baseCut * (0.75 + strike * 1.25));
+          const holdCut = Math.max(140, baseCut * (0.18 + hold * 0.42));
 
           const f = a.lpgFilter.frequency;
           smoothRetrigger(f, time);
@@ -2066,8 +2106,8 @@
 
           const vca = a.vca.gain;
           smoothRetrigger(vca, time);
-          vca.setTargetAtTime(1.03, time, Math.max(0.005, atk * 0.40));
-          vca.setTargetAtTime(Math.max(0.001, hold * 0.7), time + atk, Math.max(0.02, lpgDecay * 0.28));
+          vca.setTargetAtTime(0.80, time, Math.max(0.005, atk * 0.40));
+          vca.setTargetAtTime(Math.max(0.001, hold * 0.56), time + atk, Math.max(0.02, lpgDecay * 0.28));
           vca.setTargetAtTime(0.0001, Math.max(time + gateLen * 0.65, time + atk + 0.004), Math.max(0.03, lpgDecay * 0.42));
         }
         else if (state.engineId === "rings") {
@@ -2088,7 +2128,7 @@
 
           const A = getAttackSec(getEffectiveParam("attack"));
           const D = getDecaySec(getEffectiveParam("decay"));
-          const S = Math.max(0.001, getEffectiveParam("sustain") * 0.85);
+          const S = Math.max(0.001, getEffectiveParam("sustain") * 0.74);
           const filtD = getDecaySec(getEffectiveParam("filtDecay"));
           const baseCut = getCutoffHz(getEffectiveParam("cutoff"));
           const envAmt = getEffectiveParam("envAmt");
@@ -2104,7 +2144,7 @@
 
           const vca = a.vca.gain;
           smoothRetrigger(vca, time);
-          vca.setTargetAtTime(1.03, time, Math.max(0.004, A * 0.36));
+          vca.setTargetAtTime(0.85, time, Math.max(0.004, A * 0.36));
           vca.setTargetAtTime(S, atkEnd, Math.max(0.014, D * 0.35));
           vca.setTargetAtTime(0.0001, Math.max(time + gateLen, atkEnd + 0.004), 0.035 + D * 0.20);
         }
@@ -2118,7 +2158,7 @@
 
           const vca = a.vca.gain;
           smoothRetrigger(vca, time);
-          vca.setTargetAtTime(1.03, time, Math.max(0.004, A * 0.38));
+          vca.setTargetAtTime(1.0, time, Math.max(0.004, A * 0.38));
           vca.setTargetAtTime(S, atkEnd, Math.max(0.015, D * 0.4));
           vca.setTargetAtTime(0.0001, Math.max(time + gateLen, atkEnd + 0.004), 0.045 + D * 0.25);
         }
@@ -2406,7 +2446,10 @@
           }
         });
 
-        if (ctx && state.running) {
+        const hasActiveSynthMod = state.mods.some(m =>
+          m.target !== "none" && m.target !== "gateDensity" && Math.abs(m.amount) > 0.005
+        );
+        if (ctx && state.running && hasActiveSynthMod) {
           applySynthParams(ctx.currentTime);
         }
 
