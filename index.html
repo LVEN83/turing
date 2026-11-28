@@ -946,19 +946,19 @@
       }
 
       function getCutoffHz(norm) {
-        return 65 * Math.pow(240, Math.max(0, Math.min(1, norm)));
+        return 75 * Math.pow(190, Math.max(0, Math.min(1, norm)));
       }
 
       function getAttackSec(norm) {
-        return 0.002 + Math.pow(Math.max(0, Math.min(1, norm)), 2.2) * 0.85;
+        return 0.004 + Math.pow(Math.max(0, Math.min(1, norm)), 2.2) * 0.85;
       }
 
       function getDecaySec(norm) {
-        return 0.03 + Math.pow(Math.max(0, Math.min(1, norm)), 2.0) * 1.65;
+        return 0.04 + Math.pow(Math.max(0, Math.min(1, norm)), 2.0) * 1.65;
       }
 
       function getGlideSec(norm) {
-        return norm < 0.03 ? 0.002 : 0.004 + Math.pow(norm, 2) * 0.28;
+        return norm < 0.03 ? 0.003 : 0.005 + Math.pow(norm, 2) * 0.28;
       }
 
       const ENGINES = {
@@ -967,19 +967,19 @@
           name: "01 HYBRID FM",
           short: "HYBRID FM",
           params: [
-            { id: "fmIndex",   label: "FM Index",     val: 0.30, group: "FM CORE", fmt: v => `${Math.round(v * 100)}%` },
+            { id: "fmIndex",   label: "FM Index",     val: 0.28, group: "FM CORE", fmt: v => `${Math.round(v * 100)}%` },
             { id: "fmRatio",   label: "FM Ratio",     val: 0.33, fmt: v => `${getRatioVal(v, RATIO_STOPS).toFixed(2)}x` },
-            { id: "fmFine",    label: "FM Detune",    val: 0.50, fmt: v => `${Math.round((v - 0.5) * 100)} ct` },
-            { id: "modShape",  label: "Mod Wave",     val: 0.20, fmt: v => `${Math.round(v * 100)}%` },
-            { id: "fold",      label: "Wavefold",     val: 0.22, group: "TIMBRE", fmt: v => `${Math.round(v * 100)}%` },
-            { id: "ringFb",    label: "Ring / FB",    val: 0.14, fmt: v => `${Math.round(v * 100)}%` },
-            { id: "subLevel",  label: "Sub Weight",   val: 0.28, fmt: v => `${Math.round(v * 100)}%` },
-            { id: "comb",      label: "Comb Body",    val: 0.20, fmt: v => `${Math.round(v * 100)}%` },
-            { id: "cutoff",    label: "Cutoff",       val: 0.68, group: "FILTER & ENV", fmt: v => `${Math.round(getCutoffHz(v))} Hz` },
-            { id: "resonance", label: "Resonance",    val: 0.24, fmt: v => `${(0.5 + v * 17.5).toFixed(1)}` },
+            { id: "fmFine",    label: "FM Detune",    val: 0.50, fmt: v => `${Math.round((v - 0.5) * 60)} ct` },
+            { id: "modShape",  label: "Mod Wave",     val: 0.16, fmt: v => `${Math.round(v * 100)}%` },
+            { id: "fold",      label: "Wavefold",     val: 0.18, group: "TIMBRE", fmt: v => `${Math.round(v * 100)}%` },
+            { id: "ringFb",    label: "Ring / FB",    val: 0.10, fmt: v => `${Math.round(v * 100)}%` },
+            { id: "subLevel",  label: "Sub Weight",   val: 0.32, fmt: v => `${Math.round(v * 100)}%` },
+            { id: "comb",      label: "Comb Body",    val: 0.16, fmt: v => `${Math.round(v * 100)}%` },
+            { id: "cutoff",    label: "Cutoff",       val: 0.72, group: "FILTER & ENV", fmt: v => `${Math.round(getCutoffHz(v))} Hz` },
+            { id: "resonance", label: "Resonance",    val: 0.18, fmt: v => `${(0.7 + v * 8.8).toFixed(1)}` },
             { id: "attack",    label: "Attack",       val: 0.04, fmt: v => `${Math.round(getAttackSec(v) * 1000)} ms` },
-            { id: "decay",     label: "Decay",        val: 0.36, fmt: v => `${Math.round(getDecaySec(v) * 1000)} ms` },
-            { id: "sustain",   label: "Sustain",      val: 0.26, fmt: v => `${Math.round(v * 100)}%` }
+            { id: "decay",     label: "Decay",        val: 0.38, fmt: v => `${Math.round(getDecaySec(v) * 1000)} ms` },
+            { id: "sustain",   label: "Sustain",      val: 0.28, fmt: v => `${Math.round(v * 100)}%` }
           ]
         },
         buchla: {
@@ -987,19 +987,19 @@
           name: "02 BUCHLA 259",
           short: "BUCHLA 259",
           params: [
-            { id: "timbre",    label: "Timbre Fold",    val: 0.36, group: "COMPLEX OSC", fmt: v => `${Math.round(v * 100)}%` },
-            { id: "symmetry",  label: "Symmetry",       val: 0.30, fmt: v => `${Math.round((v - 0.5) * 200)}%` },
-            { id: "modDepth",  label: "FM Index",       val: 0.20, fmt: v => `${Math.round(v * 100)}%` },
+            { id: "timbre",    label: "Timbre Fold",    val: 0.32, group: "COMPLEX OSC", fmt: v => `${Math.round(v * 100)}%` },
+            { id: "symmetry",  label: "Symmetry",       val: 0.38, fmt: v => `${Math.round((v - 0.5) * 200)}%` },
+            { id: "modDepth",  label: "FM Index",       val: 0.18, fmt: v => `${Math.round(v * 100)}%` },
             { id: "modRatio",  label: "Mod Ratio",      val: 0.34, fmt: v => `${getRatioVal(v, BUCHLA_RATIOS).toFixed(2)}x` },
-            { id: "amDepth",   label: "AM / Trem",      val: 0.14, fmt: v => `${Math.round(v * 100)}%` },
-            { id: "modShape",  label: "Mod Wave",       val: 0.25, fmt: v => `${Math.round(v * 100)}%` },
-            { id: "subMix",    label: "Sub Osc",        val: 0.30, fmt: v => `${Math.round(v * 100)}%` },
+            { id: "amDepth",   label: "AM / Trem",      val: 0.12, fmt: v => `${Math.round(v * 100)}%` },
+            { id: "modShape",  label: "Mod Wave",       val: 0.20, fmt: v => `${Math.round(v * 100)}%` },
+            { id: "subMix",    label: "Sub Osc",        val: 0.32, fmt: v => `${Math.round(v * 100)}%` },
             { id: "glide",     label: "Portamento",     val: 0.08, fmt: v => `${Math.round(getGlideSec(v) * 1000)} ms` },
-            { id: "cutoff",    label: "LPG Tone",       val: 0.62, group: "292 VACTROL LPG", fmt: v => `${Math.round(getCutoffHz(v))} Hz` },
-            { id: "strike",    label: "Vactrol Strike", val: 0.72, fmt: v => `${Math.round(v * 100)}%` },
-            { id: "decay",     label: "LPG Decay",      val: 0.42, fmt: v => `${Math.round((0.04 + Math.pow(v, 1.8) * 1.55) * 1000)} ms` },
-            { id: "resonance", label: "Gate Ping",      val: 0.22, fmt: v => `${(0.7 + v * 5.8).toFixed(1)}` },
-            { id: "sustain",   label: "LPG Hold",       val: 0.14, fmt: v => `${Math.round(v * 100)}%` }
+            { id: "cutoff",    label: "LPG Tone",       val: 0.65, group: "292 VACTROL LPG", fmt: v => `${Math.round(getCutoffHz(v))} Hz` },
+            { id: "strike",    label: "Vactrol Strike", val: 0.68, fmt: v => `${Math.round(v * 100)}%` },
+            { id: "decay",     label: "LPG Decay",      val: 0.44, fmt: v => `${Math.round((0.05 + Math.pow(v, 1.8) * 1.55) * 1000)} ms` },
+            { id: "resonance", label: "Gate Ping",      val: 0.18, fmt: v => `${(0.7 + v * 3.8).toFixed(1)}` },
+            { id: "sustain",   label: "LPG Hold",       val: 0.16, fmt: v => `${Math.round(v * 100)}%` }
           ]
         },
         rings: {
@@ -1007,19 +1007,19 @@
           name: "03 RINGS PM",
           short: "RINGS PM",
           params: [
-            { id: "structure", label: "Structure",      val: 0.35, group: "RESONATOR", fmt: v => `${Math.round(v * 100)}%` },
-            { id: "bright",    label: "Brightness",     val: 0.64, fmt: v => `${Math.round(v * 100)}%` },
-            { id: "damping",   label: "Damping",        val: 0.62, fmt: v => `${Math.round(v * 100)}%` },
-            { id: "position",  label: "Pluck Position", val: 0.32, fmt: v => `${Math.round(v * 100)}%` },
-            { id: "inharm",    label: "Inharmonicity",  val: 0.12, fmt: v => `${Math.round(v * 100)}%` },
-            { id: "stringMix", label: "Modal / String", val: 0.45, fmt: v => `${Math.round(v * 100)}%` },
-            { id: "symp",      label: "Sympathetic",    val: 0.28, fmt: v => `${Math.round(v * 100)}%` },
-            { id: "mallet",    label: "Mallet Hard",    val: 0.50, group: "EXCITER & BODY", fmt: v => `${Math.round(v * 100)}%` },
-            { id: "noiseTail", label: "Exciter Bow",    val: 0.14, fmt: v => `${Math.round(v * 100)}%` },
-            { id: "subBody",   label: "Wood Body",      val: 0.34, fmt: v => `${Math.round(v * 100)}%` },
-            { id: "cutoff",    label: "Body Tone",      val: 0.78, fmt: v => `${Math.round(getCutoffHz(v))} Hz` },
-            { id: "attack",    label: "Bow / Attack",   val: 0.02, fmt: v => `${Math.round((0.002 + Math.pow(v, 2) * 0.42) * 1000)} ms` },
-            { id: "decay",     label: "Tail Release",   val: 0.55, fmt: v => `${Math.round((0.06 + Math.pow(v, 1.8) * 2.1) * 1000)} ms` }
+            { id: "structure", label: "Structure",      val: 0.34, group: "RESONATOR", fmt: v => `${Math.round(v * 100)}%` },
+            { id: "bright",    label: "Brightness",     val: 0.58, fmt: v => `${Math.round(v * 100)}%` },
+            { id: "damping",   label: "Damping",        val: 0.60, fmt: v => `${Math.round(v * 100)}%` },
+            { id: "position",  label: "Pluck Position", val: 0.34, fmt: v => `${Math.round(v * 100)}%` },
+            { id: "inharm",    label: "Inharmonicity",  val: 0.10, fmt: v => `${Math.round(v * 100)}%` },
+            { id: "stringMix", label: "Modal / String", val: 0.46, fmt: v => `${Math.round(v * 100)}%` },
+            { id: "symp",      label: "Sympathetic",    val: 0.24, fmt: v => `${Math.round(v * 100)}%` },
+            { id: "mallet",    label: "Mallet Hard",    val: 0.42, group: "EXCITER & BODY", fmt: v => `${Math.round(v * 100)}%` },
+            { id: "noiseTail", label: "Exciter Bow",    val: 0.10, fmt: v => `${Math.round(v * 100)}%` },
+            { id: "subBody",   label: "Wood Body",      val: 0.36, fmt: v => `${Math.round(v * 100)}%` },
+            { id: "cutoff",    label: "Body Tone",      val: 0.74, fmt: v => `${Math.round(getCutoffHz(v))} Hz` },
+            { id: "attack",    label: "Bow / Attack",   val: 0.02, fmt: v => `${Math.round((0.004 + Math.pow(v, 2) * 0.42) * 1000)} ms` },
+            { id: "decay",     label: "Tail Release",   val: 0.54, fmt: v => `${Math.round((0.07 + Math.pow(v, 1.8) * 2.0) * 1000)} ms` }
           ]
         },
         analog: {
@@ -1027,22 +1027,22 @@
           name: "04 ANALOG 3X",
           short: "ANALOG 3X",
           params: [
-            { id: "osc1Wave",   label: "Osc 1 Wave",     val: 0.65, group: "OSCILLATOR 1", fmt: v => v < 0.33 ? "TRI" : v < 0.68 ? "SAW" : "SQR" },
+            { id: "osc1Wave",   label: "Osc 1 Wave",     val: 0.55, group: "OSCILLATOR 1", fmt: v => v < 0.33 ? "TRI" : v < 0.68 ? "SAW" : "SQR" },
             { id: "osc1Level",  label: "Osc 1 Level",    val: 0.78, fmt: v => `${Math.round(v * 100)}%` },
-            { id: "osc2Wave",   label: "Osc 2 Wave",     val: 0.40, group: "OSCILLATOR 2", fmt: v => v < 0.5 ? "SAW" : "SQR" },
+            { id: "osc2Wave",   label: "Osc 2 Wave",     val: 0.32, group: "OSCILLATOR 2", fmt: v => v < 0.5 ? "SAW" : "SQR" },
             { id: "osc2Int",    label: "Osc 2 Pitch",    val: 0.55, fmt: v => { const st = getDiscreteStop(v, ANALOG_INTERVALS); return `${st > 0 ? "+" : ""}${st} st`; } },
-            { id: "osc2Detune", label: "Osc 2 Fine",     val: 0.32, fmt: v => `${Math.round(v * 45)} ct` },
-            { id: "osc2Level",  label: "Osc 2 Level",    val: 0.68, fmt: v => `${Math.round(v * 100)}%` },
+            { id: "osc2Detune", label: "Osc 2 Fine",     val: 0.24, fmt: v => `${Math.round(v * 32)} ct` },
+            { id: "osc2Level",  label: "Osc 2 Level",    val: 0.66, fmt: v => `${Math.round(v * 100)}%` },
             { id: "osc3Oct",    label: "Osc 3 Pitch",    val: 0.25, group: "OSCILLATOR 3 & NOISE", fmt: v => { const st = getDiscreteStop(v, OSC3_OCTAVES); return `${st > 0 ? "+" : ""}${st} st`; } },
-            { id: "osc3Detune", label: "Osc 3 Fine",     val: 0.45, fmt: v => `${Math.round((v - 0.5) * 60)} ct` },
-            { id: "osc3Level",  label: "Osc 3 Level",    val: 0.52, fmt: v => `${Math.round(v * 100)}%` },
-            { id: "noise",      label: "Analog Noise",   val: 0.08, fmt: v => `${Math.round(v * 100)}%` },
-            { id: "drive",      label: "Pre-Drive",      val: 0.24, group: "24DB LADDER FILTER", fmt: v => `${Math.round(v * 100)}%` },
-            { id: "cutoff",     label: "Cutoff 24dB",    val: 0.44, fmt: v => `${Math.round(getCutoffHz(v))} Hz` },
-            { id: "resonance",  label: "Resonance",      val: 0.32, fmt: v => `${(0.5 + v * 15.0).toFixed(1)}` },
-            { id: "envAmt",     label: "Filter Env Amt", val: 0.56, fmt: v => `${Math.round(v * 100)}%` },
+            { id: "osc3Detune", label: "Osc 3 Fine",     val: 0.46, fmt: v => `${Math.round((v - 0.5) * 40)} ct` },
+            { id: "osc3Level",  label: "Osc 3 Level",    val: 0.50, fmt: v => `${Math.round(v * 100)}%` },
+            { id: "noise",      label: "Analog Noise",   val: 0.04, fmt: v => `${Math.round(v * 100)}%` },
+            { id: "drive",      label: "Warm Drive",     val: 0.18, group: "24DB LADDER FILTER", fmt: v => `${Math.round(v * 100)}%` },
+            { id: "cutoff",     label: "Cutoff 24dB",    val: 0.46, fmt: v => `${Math.round(getCutoffHz(v))} Hz` },
+            { id: "resonance",  label: "Resonance",      val: 0.26, fmt: v => `${(0.7 + v * 8.3).toFixed(1)}` },
+            { id: "envAmt",     label: "Filter Env Amt", val: 0.52, fmt: v => `${Math.round(v * 100)}%` },
             { id: "filtDecay",  label: "Filter Decay",   val: 0.36, fmt: v => `${Math.round(getDecaySec(v) * 1000)} ms` },
-            { id: "attack",     label: "Amp Attack",     val: 0.03, group: "AMP & GLIDE", fmt: v => `${Math.round(getAttackSec(v) * 1000)} ms` },
+            { id: "attack",     label: "Amp Attack",     val: 0.04, group: "AMP & GLIDE", fmt: v => `${Math.round(getAttackSec(v) * 1000)} ms` },
             { id: "decay",      label: "Amp Decay",      val: 0.44, fmt: v => `${Math.round(getDecaySec(v) * 1000)} ms` },
             { id: "sustain",    label: "Amp Sustain",    val: 0.38, fmt: v => `${Math.round(v * 100)}%` },
             { id: "glide",      label: "Glide",          val: 0.06, fmt: v => `${Math.round(getGlideSec(v) * 1000)} ms` }
@@ -1054,18 +1054,18 @@
           short: "GRANULAR",
           params: [
             { id: "pos",        label: "Start Pos",    val: 0.14, picker: true, fmt: v => `${Math.round(v * 100)}%` },
-            { id: "span",       label: "Span",         val: 0.38, picker: true, fmt: v => `${Math.round((0.02 + v * 0.98) * 100)}%` },
-            { id: "grainSize",  label: "Grain Size",   val: 0.34, group: "GRAIN ENGINE", fmt: v => `${Math.round(15 + v * 365)} ms` },
-            { id: "density",    label: "Density",      val: 0.46, fmt: v => `${Math.round(3 + v * 33)} /s` },
-            { id: "shape",      label: "Grain Shape",  val: 0.55, fmt: v => `${Math.round(v * 100)}%` },
+            { id: "span",       label: "Span",         val: 0.38, picker: true, fmt: v => `${Math.round((0.04 + v * 0.96) * 100)}%` },
+            { id: "grainSize",  label: "Grain Size",   val: 0.38, group: "GRAIN ENGINE", fmt: v => `${Math.round(28 + v * 350)} ms` },
+            { id: "density",    label: "Density",      val: 0.42, fmt: v => `${Math.round(3 + v * 28)} /s` },
+            { id: "shape",      label: "Grain Shape",  val: 0.65, fmt: v => `${Math.round(v * 100)}%` },
             { id: "pitch",      label: "Pitch Shift",  val: 0.50, fmt: v => { const st = Math.round((v - 0.5) * 24); return `${st > 0 ? "+" : ""}${st} st`; } },
             { id: "pitchTrack", label: "Key Track",    val: 0.85, fmt: v => `${Math.round(v * 100)}%` },
-            { id: "spray",      label: "Pos Spray",    val: 0.22, fmt: v => `${Math.round(v * 100)}%` },
-            { id: "detune",     label: "Pitch Spray",  val: 0.16, fmt: v => `${Math.round(v * 100)}%` },
-            { id: "shimmer",    label: "Oct Shimmer",  val: 0.18, fmt: v => `${Math.round(v * 100)}%` },
+            { id: "spray",      label: "Pos Spray",    val: 0.20, fmt: v => `${Math.round(v * 100)}%` },
+            { id: "detune",     label: "Pitch Spray",  val: 0.14, fmt: v => `${Math.round(v * 100)}%` },
+            { id: "shimmer",    label: "Oct Shimmer",  val: 0.16, fmt: v => `${Math.round(v * 100)}%` },
             { id: "cutoff",     label: "Cutoff",       val: 0.78, group: "FILTER & ENV", fmt: v => `${Math.round(getCutoffHz(v))} Hz` },
-            { id: "resonance",  label: "Resonance",    val: 0.18, fmt: v => `${(0.5 + v * 13.5).toFixed(1)}` },
-            { id: "attack",     label: "Attack",       val: 0.08, fmt: v => `${Math.round(getAttackSec(v) * 1000)} ms` },
+            { id: "resonance",  label: "Resonance",    val: 0.14, fmt: v => `${(0.7 + v * 7.8).toFixed(1)}` },
+            { id: "attack",     label: "Attack",       val: 0.10, fmt: v => `${Math.round(getAttackSec(v) * 1000)} ms` },
             { id: "decay",      label: "Decay",        val: 0.48, fmt: v => `${Math.round(getDecaySec(v) * 1000)} ms` },
             { id: "sustain",    label: "Sustain",      val: 0.52, fmt: v => `${Math.round(v * 100)}%` }
           ]
@@ -1134,7 +1134,7 @@
       }
 
       /* =========================================================
-         2. WEB AUDIO MASTER (PUNCHY & SMOOTH) + 5 ENGINES
+         2. CLICK-FREE RETRIGGER & CLEAN MASTER BUS + 5 ENGINES
       ========================================================= */
       let ctx = null;
       let master = null;
@@ -1148,7 +1148,16 @@
       let isMicSampling = false;
       let micSampleProgress = 0;
 
-      function makeFoldCurve(cycles = 2.5, samples = 2048) {
+      // Smoothly cancels future automation and holds exact value at `time` (eliminates pops/crunch!)
+      function retriggerParam(param, time) {
+        try {
+          param.cancelAndHoldAtTime(time);
+        } catch (e) {
+          param.cancelScheduledValues(time);
+        }
+      }
+
+      function makeFoldCurve(cycles = 2.2, samples = 2048) {
         const curve = new Float32Array(samples);
         for (let i = 0; i < samples; i++) {
           const x = (i * 2) / (samples - 1) - 1;
@@ -1174,10 +1183,10 @@
         let b0 = 0, b1 = 0, b2 = 0;
         for (let i = 0; i < len; i++) {
           const white = Math.random() * 2 - 1;
-          b0 = 0.997 * b0 + white * 0.029;
-          b1 = 0.985 * b1 + white * 0.032;
-          b2 = 0.950 * b2 + white * 0.048;
-          data[i] = Math.max(-1, Math.min(1, (b0 + b1 + b2 + white * 0.35)));
+          b0 = 0.997 * b0 + white * 0.025;
+          b1 = 0.985 * b1 + white * 0.028;
+          b2 = 0.950 * b2 + white * 0.036;
+          data[i] = Math.max(-1, Math.min(1, (b0 + b1 + b2 + white * 0.18)));
         }
         return buf;
       }
@@ -1217,24 +1226,24 @@
             for (let k = 0; k < freqs.length; k++) {
               const f = freqs[k];
               const lfo = 0.65 + 0.35 * Math.sin(2 * Math.PI * (0.5 + k * 0.37) * t);
-              s += Math.sin(2 * Math.PI * f * t + Math.sin(2 * Math.PI * f * 2 * t) * 0.35) * lfo * 0.24;
+              s += Math.sin(2 * Math.PI * f * t + Math.sin(2 * Math.PI * f * 2 * t) * 0.25) * lfo * 0.22;
             }
           } else if (mode === 1) {
             const slice = Math.floor(norm * 4);
             const localT = (norm * 4 - slice) * (barSec / 4);
             const f = freqs[slice % freqs.length];
-            const env = Math.exp(-localT * 6.5);
-            const fm = Math.sin(2 * Math.PI * f * 2.0 * localT) * env * 1.4;
-            s = Math.sin(2 * Math.PI * f * localT + fm) * env * 0.68;
+            const env = Math.exp(-localT * 6.0);
+            const fm = Math.sin(2 * Math.PI * f * 2.0 * localT) * env * 0.9;
+            s = Math.sin(2 * Math.PI * f * localT + fm) * env * 0.55;
           } else {
             for (let k = 0; k < freqs.length; k++) {
               const trig = (norm * 4 + k * 0.25) % 1;
               const env = Math.exp(-trig * 4.5);
-              s += Math.sin(2 * Math.PI * freqs[k] * t * (1 + 0.002 * Math.sin(t * 7))) * env * 0.32;
+              s += Math.sin(2 * Math.PI * freqs[k] * t * (1 + 0.002 * Math.sin(t * 7))) * env * 0.26;
             }
           }
-          const fade = Math.min(1, i / 400, (len - 1 - i) / 400);
-          d[i] = Math.tanh(s * 1.1) * fade;
+          const fade = Math.min(1, i / 500, (len - 1 - i) / 500);
+          d[i] = Math.tanh(s * 0.95) * fade;
         }
 
         granularBuffer = buf;
@@ -1246,66 +1255,65 @@
         const AudioCtx = window.AudioContext || window.webkitAudioContext;
         ctx = new AudioCtx();
 
-        // === MASTERING CHAIN (CLEAN, PUNCHY & SMOOTH) ===
+        // === CLEAN, PUNCHY & SMOOTH MASTERING BUS ===
         const engineBus = ctx.createGain();
-        engineBus.gain.value = 0.86;
+        engineBus.gain.value = 0.60; // generous headroom prevents internal crunch
 
-        // 1. Subsonic DC / rumble cleanup
+        // 1. Subsonic DC / mud cleanup
         const subClean = ctx.createBiquadFilter();
         subClean.type = "highpass";
-        subClean.frequency.value = 28;
+        subClean.frequency.value = 34;
         subClean.Q.value = 0.7;
 
-        // 2. Warm low-end punch + silky high-end rolloff
+        // 2. Subtle tight bass punch + silky high roll-off
         const lowPunch = ctx.createBiquadFilter();
         lowPunch.type = "lowshelf";
-        lowPunch.frequency.value = 95;
-        lowPunch.gain.value = 2.4;
+        lowPunch.frequency.value = 88;
+        lowPunch.gain.value = 1.4;
 
         const airSmooth = ctx.createBiquadFilter();
         airSmooth.type = "highshelf";
-        airSmooth.frequency.value = 11000;
-        airSmooth.gain.value = -2.0;
+        airSmooth.frequency.value = 9500;
+        airSmooth.gain.value = -2.6;
 
-        // 3. Punchy Glue Compressor (12ms attack preserves transient snap)
+        // 3. Clean Glue Compressor (15ms attack lets transients punch through cleanly)
         const glueComp = ctx.createDynamicsCompressor();
-        glueComp.threshold.value = -16;
-        glueComp.knee.value = 18;
-        glueComp.ratio.value = 3.2;
-        glueComp.attack.value = 0.012;
-        glueComp.release.value = 0.14;
+        glueComp.threshold.value = -14;
+        glueComp.knee.value = 20;
+        glueComp.ratio.value = 2.6;
+        glueComp.attack.value = 0.015;
+        glueComp.release.value = 0.16;
 
-        // 4. Gentle tape saturation
-        const tapeSat = ctx.createWaveShaper();
-        tapeSat.curve = makeSoftClipCurve(1.15);
-        tapeSat.oversample = "2x";
-
-        // 5. Micro Stereo Space (subtle studio width without washing transients)
-        const spaceSend = ctx.createBiquadFilter();
-        spaceSend.type = "lowpass";
-        spaceSend.frequency.value = 3100;
-        const delayL = ctx.createDelay(0.05); delayL.delayTime.value = 0.014;
-        const delayR = ctx.createDelay(0.05); delayR.delayTime.value = 0.023;
+        // 4. Micro Stereo Space (highpassed at 280Hz so bass stays tight & mono)
+        const spaceHp = ctx.createBiquadFilter();
+        spaceHp.type = "highpass";
+        spaceHp.frequency.value = 280;
+        const spaceLp = ctx.createBiquadFilter();
+        spaceLp.type = "lowpass";
+        spaceLp.frequency.value = 3200;
+        const delayL = ctx.createDelay(0.05); delayL.delayTime.value = 0.013;
+        const delayR = ctx.createDelay(0.05); delayR.delayTime.value = 0.022;
         const spaceMerger = ctx.createChannelMerger(2);
-        const spaceLevel = ctx.createGain(); spaceLevel.gain.value = 0.13;
+        const spaceLevel = ctx.createGain(); spaceLevel.gain.value = 0.11;
 
-        tapeSat.connect(spaceSend);
-        spaceSend.connect(delayL);
-        spaceSend.connect(delayR);
+        glueComp.connect(spaceHp);
+        spaceHp.connect(spaceLp);
+        spaceLp.connect(delayL);
+        spaceLp.connect(delayR);
         delayL.connect(spaceMerger, 0, 0);
         delayR.connect(spaceMerger, 0, 1);
         spaceMerger.connect(spaceLevel);
 
-        // 6. Brickwall Safety Peak Limiter
+        // 5. Transparent Safety Limiter
         const peakLimiter = ctx.createDynamicsCompressor();
-        peakLimiter.threshold.value = -2.0;
-        peakLimiter.knee.value = 4;
-        peakLimiter.ratio.value = 20;
-        peakLimiter.attack.value = 0.001;
-        peakLimiter.release.value = 0.08;
+        peakLimiter.threshold.value = -1.5;
+        peakLimiter.knee.value = 6;
+        peakLimiter.ratio.value = 16;
+        peakLimiter.attack.value = 0.002;
+        peakLimiter.release.value = 0.10;
 
         const masterGain = ctx.createGain();
-        masterGain.gain.value = 0.78;
+        masterGain.gain.value = 0.84;
 
         const analyser = ctx.createAnalyser();
         analyser.fftSize = 512;
@@ -1316,8 +1324,7 @@
         subClean.connect(lowPunch);
         lowPunch.connect(airSmooth);
         airSmooth.connect(glueComp);
-        glueComp.connect(tapeSat);
-        tapeSat.connect(peakLimiter);
+        glueComp.connect(peakLimiter);
         spaceLevel.connect(peakLimiter);
         peakLimiter.connect(masterGain);
         masterGain.connect(analyser);
@@ -1336,16 +1343,16 @@
         applySynthParams(ctx.currentTime);
       }
 
-      /* --- ENGINE 0: HYBRID FM (13 PARAMS) --- */
+      /* --- ENGINE 0: HYBRID FM (CLEAN & MUSICAL) --- */
       function buildHybridEngine(dest) {
         const carrier = ctx.createOscillator(); carrier.type = "sine"; carrier.frequency.value = lastNoteFreq;
         const subOsc = ctx.createOscillator(); subOsc.type = "sine"; subOsc.frequency.value = lastNoteFreq * 0.5;
         const modOsc = ctx.createOscillator(); modOsc.type = "sine"; modOsc.frequency.value = lastNoteFreq * 1.5;
         const modOscTri = ctx.createOscillator(); modOscTri.type = "triangle"; modOscTri.frequency.value = lastNoteFreq * 1.5;
-        const ringOsc = ctx.createOscillator(); ringOsc.type = "triangle"; ringOsc.frequency.value = lastNoteFreq * 0.5;
+        const ringOsc = ctx.createOscillator(); ringOsc.type = "sine"; ringOsc.frequency.value = lastNoteFreq * 0.5;
 
-        const modSineG = ctx.createGain(); modSineG.gain.value = 0.8;
-        const modTriG = ctx.createGain(); modTriG.gain.value = 0.2;
+        const modSineG = ctx.createGain(); modSineG.gain.value = 0.84;
+        const modTriG = ctx.createGain(); modTriG.gain.value = 0.16;
         modOsc.connect(modSineG);
         modOscTri.connect(modTriG);
 
@@ -1354,13 +1361,14 @@
 
         const modFbDelay = ctx.createDelay(0.05); modFbDelay.delayTime.value = 0.002;
         const modFbGain = ctx.createGain(); modFbGain.gain.value = 0;
-        modSum.connect(modFbDelay); modFbDelay.connect(modFbGain); modFbGain.connect(modOsc.frequency);
+        modSum.connect(modFbDelay); modFbDelay.connect(modFbGain);
+        modFbGain.connect(modOsc.frequency);
         modFbGain.connect(modOscTri.frequency);
 
         const fmGain = ctx.createGain(); fmGain.gain.value = 0;
         modSum.connect(fmGain); fmGain.connect(carrier.frequency);
 
-        const dryGain = ctx.createGain(); dryGain.gain.value = 1;
+        const dryGain = ctx.createGain(); dryGain.gain.value = 0.85;
         const ringMult = ctx.createGain(); ringMult.gain.value = 0;
         ringOsc.connect(ringMult.gain);
         const ringWet = ctx.createGain(); ringWet.gain.value = 0;
@@ -1372,9 +1380,10 @@
         const preFold = ctx.createGain();
         dryGain.connect(preFold); ringWet.connect(preFold);
 
+        // Input kept safely <= 0.82 so WaveShaper never hits +-1 hard wall
         const foldDrive = ctx.createGain(); foldDrive.gain.value = 0.25;
-        const foldShaper = ctx.createWaveShaper(); foldShaper.curve = makeFoldCurve(2.5); foldShaper.oversample = "2x";
-        const foldComp = ctx.createGain(); foldComp.gain.value = 0.9;
+        const foldShaper = ctx.createWaveShaper(); foldShaper.curve = makeFoldCurve(2.2); foldShaper.oversample = "4x";
+        const foldComp = ctx.createGain(); foldComp.gain.value = 0.72;
         preFold.connect(foldDrive); foldDrive.connect(foldShaper); foldShaper.connect(foldComp);
 
         const subGain = ctx.createGain(); subGain.gain.value = 0.28;
@@ -1382,7 +1391,7 @@
 
         const combDry = ctx.createGain();
         const combDelay = ctx.createDelay(0.1); combDelay.delayTime.value = 0.008;
-        const combDamp = ctx.createBiquadFilter(); combDamp.type = "lowpass"; combDamp.frequency.value = 5500;
+        const combDamp = ctx.createBiquadFilter(); combDamp.type = "lowpass"; combDamp.frequency.value = 3800;
         const combFb = ctx.createGain(); combFb.gain.value = 0;
         const combWet = ctx.createGain(); combWet.gain.value = 0;
 
@@ -1394,7 +1403,7 @@
         combFb.connect(combDelay);
         combDamp.connect(combWet);
 
-        const filter = ctx.createBiquadFilter(); filter.type = "lowpass"; filter.frequency.value = 3000;
+        const filter = ctx.createBiquadFilter(); filter.type = "lowpass"; filter.frequency.value = 3600;
         combDry.connect(filter); combWet.connect(filter);
 
         const vca = ctx.createGain(); vca.gain.value = 0;
@@ -1409,16 +1418,16 @@
         };
       }
 
-      /* --- ENGINE 1: BUCHLA 259 (13 PARAMS) --- */
+      /* --- ENGINE 1: BUCHLA 259 (AUTHENTIC SINE CORE + CLEAN FOLDING) --- */
       function buildBuchlaEngine(dest) {
-        const principal = ctx.createOscillator(); principal.type = "triangle"; principal.frequency.value = lastNoteFreq;
+        const principal = ctx.createOscillator(); principal.type = "sine"; principal.frequency.value = lastNoteFreq;
         const modOsc = ctx.createOscillator(); modOsc.type = "sine"; modOsc.frequency.value = lastNoteFreq;
-        const modSqr = ctx.createOscillator(); modSqr.type = "triangle"; modSqr.frequency.value = lastNoteFreq;
+        const modTri = ctx.createOscillator(); modTri.type = "triangle"; modTri.frequency.value = lastNoteFreq;
         const subOsc = ctx.createOscillator(); subOsc.type = "sine"; subOsc.frequency.value = lastNoteFreq * 0.5;
 
         const modSineG = ctx.createGain(); modSineG.gain.value = 0.8;
         const modTriG = ctx.createGain(); modTriG.gain.value = 0.2;
-        modOsc.connect(modSineG); modSqr.connect(modTriG);
+        modOsc.connect(modSineG); modTri.connect(modTriG);
 
         const modBus = ctx.createGain();
         modSineG.connect(modBus); modTriG.connect(modBus);
@@ -1427,25 +1436,27 @@
         modBus.connect(modGain); modGain.connect(principal.frequency);
 
         const symSource = ctx.createConstantSource(); symSource.offset.value = 0;
-        const symGain = ctx.createGain(); symGain.gain.value = 0.5;
+        const symGain = ctx.createGain(); symGain.gain.value = 0.26; // bounded strictly so sym + osc <= 0.86
         symSource.connect(symGain);
 
         const preFold = ctx.createGain(); preFold.gain.value = 0.35;
         principal.connect(preFold);
-        symGain.connect(preFold);
+
+        const foldSum = ctx.createGain(); foldSum.gain.value = 1.0;
+        preFold.connect(foldSum);
+        symGain.connect(foldSum);
 
         const folder = ctx.createWaveShaper();
-        folder.curve = makeFoldCurve(3.4);
-        folder.oversample = "2x";
+        folder.curve = makeFoldCurve(2.6);
+        folder.oversample = "4x";
 
         const dcBlock = ctx.createBiquadFilter();
         dcBlock.type = "highpass";
-        dcBlock.frequency.value = 28;
+        dcBlock.frequency.value = 30;
 
-        const foldOut = ctx.createGain(); foldOut.gain.value = 0.85;
-        preFold.connect(folder); folder.connect(dcBlock); dcBlock.connect(foldOut);
+        const foldOut = ctx.createGain(); foldOut.gain.value = 0.68;
+        foldSum.connect(folder); folder.connect(dcBlock); dcBlock.connect(foldOut);
 
-        // AM / Tremolo stage
         const amBase = ctx.createGain(); amBase.gain.value = 1.0;
         const amModGain = ctx.createGain(); amModGain.gain.value = 0;
         modBus.connect(amModGain);
@@ -1457,8 +1468,8 @@
 
         const lpgFilter = ctx.createBiquadFilter();
         lpgFilter.type = "lowpass";
-        lpgFilter.frequency.value = 2200;
-        lpgFilter.Q.value = 1.4;
+        lpgFilter.frequency.value = 2400;
+        lpgFilter.Q.value = 1.2;
 
         amBase.connect(lpgFilter);
         subGain.connect(lpgFilter);
@@ -1467,28 +1478,28 @@
         lpgFilter.connect(vca);
         vca.connect(dest);
 
-        principal.start(); modOsc.start(); modSqr.start(); subOsc.start(); symSource.start();
+        principal.start(); modOsc.start(); modTri.start(); subOsc.start(); symSource.start();
 
         engAudio.buchla = {
-          principal, modOsc, modSqr, modSineG, modTriG, subOsc,
+          principal, modOsc, modTri, modSineG, modTriG, subOsc,
           modGain, amModGain, symSource, preFold, subGain, lpgFilter, vca
         };
       }
 
-      /* --- ENGINE 2: RINGS PM (13 PARAMS) --- */
+      /* --- ENGINE 2: RINGS PM (PURE LINEAR RESONATOR, NO LOOP CLIPPING) --- */
       function buildRingsEngine(dest) {
-        const exciterIn = ctx.createGain(); exciterIn.gain.value = 1.0;
+        const exciterIn = ctx.createGain(); exciterIn.gain.value = 0.72;
 
-        const modalOut = ctx.createGain(); modalOut.gain.value = 0.7;
+        const modalOut = ctx.createGain(); modalOut.gain.value = 0.65;
         const modes = [];
         for (let i = 0; i < 4; i++) {
           const bp = ctx.createBiquadFilter();
           bp.type = "bandpass";
           bp.frequency.value = lastNoteFreq * (i + 1);
-          bp.Q.value = 28;
+          bp.Q.value = 26;
 
           const g = ctx.createGain();
-          g.gain.value = 0.8 / (i + 1);
+          g.gain.value = 0.38 / (i + 1);
 
           exciterIn.connect(bp);
           bp.connect(g);
@@ -1496,21 +1507,20 @@
           modes.push({ bp, g });
         }
 
+        // Pure linear Karplus-Strong string loop (no WaveShaper inside loop!)
         const stringDelay = ctx.createDelay(0.1); stringDelay.delayTime.value = 1 / lastNoteFreq;
-        const stringDamp = ctx.createBiquadFilter(); stringDamp.type = "lowpass"; stringDamp.frequency.value = 4200;
-        const stringClip = ctx.createWaveShaper(); stringClip.curve = makeSoftClipCurve(1.1);
-        const stringFb = ctx.createGain(); stringFb.gain.value = 0.88;
+        const stringDamp = ctx.createBiquadFilter(); stringDamp.type = "lowpass"; stringDamp.frequency.value = 3600;
+        const stringFb = ctx.createGain(); stringFb.gain.value = 0.86;
 
         exciterIn.connect(stringDelay);
         stringDelay.connect(stringDamp);
-        stringDamp.connect(stringClip);
-        stringClip.connect(stringFb);
+        stringDamp.connect(stringFb);
         stringFb.connect(stringDelay);
 
-        const sympDelay = ctx.createDelay(0.1); sympDelay.delayTime.value = (1 / lastNoteFreq) * 1.006;
-        const sympDamp = ctx.createBiquadFilter(); sympDamp.type = "lowpass"; sympDamp.frequency.value = 3600;
-        const sympFb = ctx.createGain(); sympFb.gain.value = 0.78;
-        const sympMix = ctx.createGain(); sympMix.gain.value = 0.25;
+        const sympDelay = ctx.createDelay(0.1); sympDelay.delayTime.value = (1 / lastNoteFreq) * 1.005;
+        const sympDamp = ctx.createBiquadFilter(); sympDamp.type = "lowpass"; sympDamp.frequency.value = 3000;
+        const sympFb = ctx.createGain(); sympFb.gain.value = 0.76;
+        const sympMix = ctx.createGain(); sympMix.gain.value = 0.22;
 
         exciterIn.connect(sympDelay);
         sympDelay.connect(sympDamp);
@@ -1518,22 +1528,22 @@
         sympFb.connect(sympDelay);
         sympDamp.connect(sympMix);
 
-        const stringOut = ctx.createGain(); stringOut.gain.value = 0.55;
+        const stringOut = ctx.createGain(); stringOut.gain.value = 0.50;
         stringDamp.connect(stringOut);
         sympMix.connect(stringOut);
 
-        const modalMixGain = ctx.createGain(); modalMixGain.gain.value = 0.6;
-        const stringMixGain = ctx.createGain(); stringMixGain.gain.value = 0.5;
+        const modalMixGain = ctx.createGain(); modalMixGain.gain.value = 0.55;
+        const stringMixGain = ctx.createGain(); stringMixGain.gain.value = 0.45;
         modalOut.connect(modalMixGain);
         stringOut.connect(stringMixGain);
 
         const woodBody = ctx.createBiquadFilter();
         woodBody.type = "peaking";
-        woodBody.frequency.value = 190;
-        woodBody.Q.value = 1.2;
-        woodBody.gain.value = 4;
+        woodBody.frequency.value = 180;
+        woodBody.Q.value = 1.1;
+        woodBody.gain.value = 2.0;
 
-        const bodyFilter = ctx.createBiquadFilter(); bodyFilter.type = "lowpass"; bodyFilter.frequency.value = 6000;
+        const bodyFilter = ctx.createBiquadFilter(); bodyFilter.type = "lowpass"; bodyFilter.frequency.value = 5500;
         modalMixGain.connect(woodBody);
         stringMixGain.connect(woodBody);
         woodBody.connect(bodyFilter);
@@ -1550,7 +1560,7 @@
         };
       }
 
-      /* --- ENGINE 3: ANALOG 3X (19 PARAMS) --- */
+      /* --- ENGINE 3: ANALOG 3X (BALANCED GAIN STAGING) --- */
       function buildAnalogEngine(dest) {
         const osc1Tri = ctx.createOscillator(); osc1Tri.type = "triangle"; osc1Tri.frequency.value = lastNoteFreq;
         const osc1Saw = ctx.createOscillator(); osc1Saw.type = "sawtooth"; osc1Saw.frequency.value = lastNoteFreq;
@@ -1574,15 +1584,16 @@
         const g3Master = ctx.createGain();
         osc3.connect(g3Master);
 
-        // Continuous Analog Noise generator
         const noiseSrc = ctx.createBufferSource();
         noiseSrc.buffer = master.noiseBuf;
         noiseSrc.loop = true;
-        const gNoise = ctx.createGain(); gNoise.gain.value = 0.02;
+        const gNoise = ctx.createGain(); gNoise.gain.value = 0.008;
         noiseSrc.connect(gNoise);
 
-        const driveGain = ctx.createGain(); driveGain.gain.value = 1.0;
-        const driveShape = ctx.createWaveShaper(); driveShape.curve = makeSoftClipCurve(1.85);
+        const driveGain = ctx.createGain(); driveGain.gain.value = 0.9;
+        const driveShape = ctx.createWaveShaper();
+        driveShape.curve = makeSoftClipCurve(1.15);
+        driveShape.oversample = "2x";
 
         g1Master.connect(driveGain);
         g2Master.connect(driveGain);
@@ -1590,15 +1601,17 @@
         gNoise.connect(driveGain);
         driveGain.connect(driveShape);
 
-        // 24dB Ladder Filter (2 cascaded 12dB lowpass stages)
+        // 24dB Ladder Filter with resonance gain compensation
         const filter1 = ctx.createBiquadFilter(); filter1.type = "lowpass"; filter1.frequency.value = 1800; filter1.Q.value = 0.7;
-        const filter2 = ctx.createBiquadFilter(); filter2.type = "lowpass"; filter2.frequency.value = 1800; filter2.Q.value = 2.5;
+        const filter2 = ctx.createBiquadFilter(); filter2.type = "lowpass"; filter2.frequency.value = 1800; filter2.Q.value = 2.0;
+        const resComp = ctx.createGain(); resComp.gain.value = 1.0;
 
         driveShape.connect(filter1);
         filter1.connect(filter2);
+        filter2.connect(resComp);
 
         const vca = ctx.createGain(); vca.gain.value = 0;
-        filter2.connect(vca);
+        resComp.connect(vca);
         vca.connect(dest);
 
         osc1Tri.start(); osc1Saw.start(); osc1Sqr.start();
@@ -1609,13 +1622,13 @@
           osc1Tri, osc1Saw, osc1Sqr, g1Tri, g1Saw, g1Sqr, g1Master,
           osc2Saw, osc2Sqr, g2Saw, g2Sqr, g2Master,
           osc3, g3Master, gNoise,
-          driveGain, filter1, filter2, vca
+          driveGain, filter1, filter2, resComp, vca
         };
       }
 
-      /* --- ENGINE 4: GRANULAR (15 PARAMS) --- */
+      /* --- ENGINE 4: GRANULAR (SILKY OVERLAPPING GRAINS) --- */
       function buildGranularEngine(dest) {
-        const grainBus = ctx.createGain(); grainBus.gain.value = 1.0;
+        const grainBus = ctx.createGain(); grainBus.gain.value = 0.85;
         const filter = ctx.createBiquadFilter(); filter.type = "lowpass"; filter.frequency.value = 6000;
         const vca = ctx.createGain(); vca.gain.value = 0;
 
@@ -1631,7 +1644,7 @@
         const t = time ?? ctx.currentTime;
         Object.keys(engAudio).forEach(k => {
           if (k !== state.engineId && engAudio[k]?.vca) {
-            engAudio[k].vca.gain.cancelScheduledValues(t);
+            retriggerParam(engAudio[k].vca.gain, t);
             engAudio[k].vca.gain.setTargetAtTime(0.0001, t, 0.015);
           }
         });
@@ -1646,14 +1659,14 @@
           const a = engAudio.hybrid;
           const fmIndex  = getEffectiveParam("fmIndex");
           const fmRatio  = getRatioVal(getEffectiveParam("fmRatio"), RATIO_STOPS);
-          const fmFine   = (getEffectiveParam("fmFine") - 0.5) * 100;
+          const fmFine   = (getEffectiveParam("fmFine") - 0.5) * 60;
           const modShape = getEffectiveParam("modShape");
           const fold     = getEffectiveParam("fold");
           const ringFb   = getEffectiveParam("ringFb");
           const subLevel = getEffectiveParam("subLevel");
           const comb     = getEffectiveParam("comb");
           const cutoff   = getCutoffHz(getEffectiveParam("cutoff"));
-          const reso     = 0.5 + getEffectiveParam("resonance") * 17.5;
+          const reso     = 0.7 + getEffectiveParam("resonance") * 8.8;
 
           a.modOsc.frequency.setTargetAtTime(lastNoteFreq * fmRatio, t, tc);
           a.modOscTri.frequency.setTargetAtTime(lastNoteFreq * fmRatio, t, tc);
@@ -1662,22 +1675,23 @@
           a.modSineG.gain.setTargetAtTime(1 - modShape, t, tc);
           a.modTriG.gain.setTargetAtTime(modShape, t, tc);
 
-          a.fmGain.gain.setTargetAtTime(lastNoteFreq * Math.pow(fmIndex, 1.5) * 4.5, t, tc);
-          a.modFbGain.gain.setTargetAtTime(lastNoteFreq * ringFb * 0.65, t, tc);
+          a.fmGain.gain.setTargetAtTime(lastNoteFreq * Math.pow(fmIndex, 1.5) * 3.0, t, tc);
+          a.modFbGain.gain.setTargetAtTime(lastNoteFreq * ringFb * 0.35, t, tc);
 
           a.ringOsc.frequency.setTargetAtTime(lastNoteFreq * 0.502, t, tc);
-          a.dryGain.gain.setTargetAtTime(1 - ringFb * 0.65, t, tc);
-          a.ringWet.gain.setTargetAtTime(ringFb * 0.95, t, tc);
+          a.dryGain.gain.setTargetAtTime(0.86 - ringFb * 0.36, t, tc);
+          a.ringWet.gain.setTargetAtTime(ringFb * 0.42, t, tc);
 
-          a.foldDrive.gain.setTargetAtTime(0.18 + Math.pow(fold, 1.5) * 1.15, t, tc);
-          a.foldComp.gain.setTargetAtTime(1.15 - fold * 0.42, t, tc);
-          a.subGain.gain.setTargetAtTime(subLevel * 0.55, t, tc);
+          // Strict headroom before wavefolder (never exceeds +-0.75)
+          a.foldDrive.gain.setTargetAtTime(0.16 + Math.pow(fold, 1.3) * 0.54, t, tc);
+          a.foldComp.gain.setTargetAtTime(0.95 - fold * 0.25, t, tc);
+          a.subGain.gain.setTargetAtTime(subLevel * 0.45, t, tc);
 
-          const combTime = Math.max(0.0012, Math.min(0.04, (1 / lastNoteFreq) * (0.5 + (1 - comb) * 1.5)));
+          const combTime = Math.max(0.0014, Math.min(0.035, (1 / lastNoteFreq) * (0.5 + (1 - comb) * 1.4)));
           a.combDelay.delayTime.setTargetAtTime(combTime, t, tc);
-          a.combFb.gain.setTargetAtTime(comb * 0.85, t, tc);
-          a.combDry.gain.setTargetAtTime(1 - comb * 0.35, t, tc);
-          a.combWet.gain.setTargetAtTime(comb * 0.82, t, tc);
+          a.combFb.gain.setTargetAtTime(comb * 0.76, t, tc);
+          a.combDry.gain.setTargetAtTime(1 - comb * 0.30, t, tc);
+          a.combWet.gain.setTargetAtTime(comb * 0.65, t, tc);
 
           a.filter.frequency.setTargetAtTime(cutoff, t, tc);
           a.filter.Q.setTargetAtTime(reso, t, tc);
@@ -1685,23 +1699,24 @@
         else if (state.engineId === "buchla") {
           const a = engAudio.buchla;
           const timbre   = getEffectiveParam("timbre");
-          const sym      = (getEffectiveParam("symmetry") - 0.5) * 1.1;
+          const sym      = (getEffectiveParam("symmetry") - 0.5) * 0.9;
           const modDep   = getEffectiveParam("modDepth");
           const modRat   = getRatioVal(getEffectiveParam("modRatio"), BUCHLA_RATIOS);
           const amDepth  = getEffectiveParam("amDepth");
           const modShape = getEffectiveParam("modShape");
           const subMix   = getEffectiveParam("subMix");
-          const reso     = 0.7 + getEffectiveParam("resonance") * 5.8;
+          const reso     = 0.7 + getEffectiveParam("resonance") * 3.8;
 
           a.modOsc.frequency.setTargetAtTime(lastNoteFreq * modRat, t, tc);
-          a.modSqr.frequency.setTargetAtTime(lastNoteFreq * modRat, t, tc);
+          a.modTri.frequency.setTargetAtTime(lastNoteFreq * modRat, t, tc);
           a.modSineG.gain.setTargetAtTime(1 - modShape, t, tc);
           a.modTriG.gain.setTargetAtTime(modShape, t, tc);
-          a.modGain.gain.setTargetAtTime(lastNoteFreq * Math.pow(modDep, 1.4) * 3.8, t, tc);
-          a.amModGain.gain.setTargetAtTime(amDepth * 0.75, t, tc);
+          a.modGain.gain.setTargetAtTime(lastNoteFreq * Math.pow(modDep, 1.4) * 2.6, t, tc);
+          a.amModGain.gain.setTargetAtTime(amDepth * 0.35, t, tc);
           a.symSource.offset.setTargetAtTime(sym, t, tc);
-          a.preFold.gain.setTargetAtTime(0.16 + Math.pow(timbre, 1.35) * 1.35, t, tc);
-          a.subGain.gain.setTargetAtTime(subMix * 0.62, t, tc);
+          // Bounded safely below +-0.85 with sym
+          a.preFold.gain.setTargetAtTime(0.16 + Math.pow(timbre, 1.3) * 0.48, t, tc);
+          a.subGain.gain.setTargetAtTime(subMix * 0.52, t, tc);
           a.lpgFilter.Q.setTargetAtTime(reso, t, tc);
         }
         else if (state.engineId === "rings") {
@@ -1720,7 +1735,7 @@
           const fifth = [0.5, 1.0, 1.5, 2.0];
           const bell = [1.0, 1.58, 2.41, 3.85];
 
-          const qVal = 8 + damping * 72;
+          const qVal = 8 + damping * 56;
           a.modes.forEach((m, i) => {
             let ratio;
             if (structure < 0.5) {
@@ -1730,29 +1745,29 @@
               const u = (structure - 0.5) * 2;
               ratio = harm[i] + (bell[i] - harm[i]) * u;
             }
-            const stretch = 1 + (i * i) * inharm * 0.08;
-            const f = Math.min(14000, lastNoteFreq * ratio * stretch * (1 + symp * (i % 2 === 0 ? 0.004 : -0.004)));
+            const stretch = 1 + (i * i) * inharm * 0.06;
+            const f = Math.min(12000, lastNoteFreq * ratio * stretch * (1 + symp * (i % 2 === 0 ? 0.004 : -0.004)));
             m.bp.frequency.setTargetAtTime(f, t, tc);
             m.bp.Q.setTargetAtTime(qVal / (1 + i * (1 - bright) * 0.7), t, tc);
             const posWeight = Math.abs(Math.sin((i + 1) * Math.PI * (0.12 + position * 0.76)));
-            m.g.gain.setTargetAtTime((0.38 + posWeight * 0.75) / (1 + i * 0.45), t, tc);
+            m.g.gain.setTargetAtTime((0.20 + posWeight * 0.35) / (1 + i * 0.55), t, tc);
           });
 
           const strDel = Math.max(0.001, Math.min(0.08, 1 / lastNoteFreq));
           a.stringDelay.delayTime.setTargetAtTime(strDel, t, tc);
-          a.sympDelay.delayTime.setTargetAtTime(Math.min(0.08, strDel * (1.002 + symp * 0.015)), t, tc);
+          a.sympDelay.delayTime.setTargetAtTime(Math.min(0.08, strDel * (1.002 + symp * 0.012)), t, tc);
 
-          const dampHz = 450 + Math.pow(bright, 1.7) * 9500;
+          const dampHz = 400 + Math.pow(bright, 1.7) * 6800;
           a.stringDamp.frequency.setTargetAtTime(dampHz, t, tc);
           a.sympDamp.frequency.setTargetAtTime(dampHz * 0.85, t, tc);
 
-          a.stringFb.gain.setTargetAtTime(0.62 + damping * 0.355, t, tc);
-          a.sympFb.gain.setTargetAtTime(0.55 + damping * 0.38, t, tc);
-          a.sympMix.gain.setTargetAtTime(symp * 0.65, t, tc);
+          a.stringFb.gain.setTargetAtTime(0.60 + damping * 0.355, t, tc);
+          a.sympFb.gain.setTargetAtTime(0.52 + damping * 0.38, t, tc);
+          a.sympMix.gain.setTargetAtTime(symp * 0.45, t, tc);
 
-          a.modalMixGain.gain.setTargetAtTime((1 - stringMix * 0.72) * 0.75, t, tc);
-          a.stringMixGain.gain.setTargetAtTime((0.2 + stringMix * 0.85) * 0.65, t, tc);
-          a.woodBody.gain.setTargetAtTime(subBody * 7.5, t, tc);
+          a.modalMixGain.gain.setTargetAtTime((1 - stringMix * 0.65) * 0.62, t, tc);
+          a.stringMixGain.gain.setTargetAtTime((0.2 + stringMix * 0.80) * 0.55, t, tc);
+          a.woodBody.gain.setTargetAtTime(subBody * 3.8, t, tc);
           a.bodyFilter.frequency.setTargetAtTime(cutoff, t, tc);
         }
         else if (state.engineId === "analog") {
@@ -1761,40 +1776,38 @@
           const l1 = getEffectiveParam("osc1Level");
           const w2 = getEffectiveParam("osc2Wave");
           const int2 = getDiscreteStop(getEffectiveParam("osc2Int"), ANALOG_INTERVALS);
-          const det2 = getEffectiveParam("osc2Detune") * 45;
+          const det2 = getEffectiveParam("osc2Detune") * 32;
           const l2 = getEffectiveParam("osc2Level");
           const oct3 = getDiscreteStop(getEffectiveParam("osc3Oct"), OSC3_OCTAVES);
-          const det3 = (getEffectiveParam("osc3Detune") - 0.5) * 60;
+          const det3 = (getEffectiveParam("osc3Detune") - 0.5) * 40;
           const l3 = getEffectiveParam("osc3Level");
           const noise = getEffectiveParam("noise");
           const drive = getEffectiveParam("drive");
           const cutoff = getCutoffHz(getEffectiveParam("cutoff"));
-          const reso = 0.5 + getEffectiveParam("resonance") * 15.0;
+          const reso = 0.7 + getEffectiveParam("resonance") * 8.3;
 
-          // Osc 1 smooth Tri -> Saw -> Sqr morph
           a.g1Tri.gain.setTargetAtTime(Math.max(0, 1 - w1 * 2), t, tc);
           a.g1Saw.gain.setTargetAtTime(w1 < 0.5 ? w1 * 2 : Math.max(0, 2 - w1 * 2), t, tc);
           a.g1Sqr.gain.setTargetAtTime(Math.max(0, (w1 - 0.5) * 2), t, tc);
-          a.g1Master.gain.setTargetAtTime(l1 * 0.42, t, tc);
+          a.g1Master.gain.setTargetAtTime(l1 * 0.24, t, tc);
 
-          // Osc 2 Saw -> Sqr morph + pitch
           a.osc2Saw.frequency.setTargetAtTime(lastNoteFreq * Math.pow(2, int2 / 12), t, tc);
           a.osc2Sqr.frequency.setTargetAtTime(lastNoteFreq * Math.pow(2, int2 / 12), t, tc);
           a.osc2Saw.detune.setTargetAtTime(det2, t, tc);
           a.osc2Sqr.detune.setTargetAtTime(det2, t, tc);
           a.g2Saw.gain.setTargetAtTime(1 - w2, t, tc);
           a.g2Sqr.gain.setTargetAtTime(w2, t, tc);
-          a.g2Master.gain.setTargetAtTime(l2 * 0.40, t, tc);
+          a.g2Master.gain.setTargetAtTime(l2 * 0.22, t, tc);
 
-          // Osc 3 + Noise
           a.osc3.frequency.setTargetAtTime(lastNoteFreq * Math.pow(2, oct3 / 12), t, tc);
           a.osc3.detune.setTargetAtTime(det3, t, tc);
-          a.g3Master.gain.setTargetAtTime(l3 * 0.36, t, tc);
-          a.gNoise.gain.setTargetAtTime(noise * 0.22, t, tc);
+          a.g3Master.gain.setTargetAtTime(l3 * 0.20, t, tc);
+          a.gNoise.gain.setTargetAtTime(noise * 0.06, t, tc);
 
-          a.driveGain.gain.setTargetAtTime(0.75 + drive * 2.1, t, tc);
+          a.driveGain.gain.setTargetAtTime(0.82 + drive * 0.65, t, tc);
           a.filter2.Q.setTargetAtTime(reso, t, tc);
-          a.filter1.Q.setTargetAtTime(0.7 + reso * 0.15, t, tc);
+          a.filter1.Q.setTargetAtTime(0.7 + reso * 0.12, t, tc);
+          a.resComp.gain.setTargetAtTime(1.0 / (1 + reso * 0.045), t, tc);
           if (!state.running) {
             a.filter1.frequency.setTargetAtTime(cutoff, t, tc);
             a.filter2.frequency.setTargetAtTime(cutoff, t, tc);
@@ -1803,13 +1816,13 @@
         else if (state.engineId === "granular") {
           const a = engAudio.granular;
           const cutoff = getCutoffHz(getEffectiveParam("cutoff"));
-          const reso = 0.5 + getEffectiveParam("resonance") * 13.5;
+          const reso = 0.7 + getEffectiveParam("resonance") * 7.8;
           a.filter.frequency.setTargetAtTime(cutoff, t, tc);
           a.filter.Q.setTargetAtTime(reso, t, tc);
         }
       }
 
-      /* --- TRIGGER NOTE PER ENGINE --- */
+      /* --- TRIGGER NOTE PER ENGINE (CLICK-FREE) --- */
       function triggerEngineNote(freq, time, stepDur) {
         if (!ctx || !engAudio.hybrid) return;
         lastNoteFreq = freq;
@@ -1823,7 +1836,7 @@
           a.subOsc.frequency.setTargetAtTime(freq * 0.5, time, 0.004);
           a.modOsc.frequency.setTargetAtTime(freq * fmRatio, time, 0.004);
           a.modOscTri.frequency.setTargetAtTime(freq * fmRatio, time, 0.004);
-          a.fmGain.gain.setTargetAtTime(freq * Math.pow(fmIndex, 1.5) * 4.5, time, 0.004);
+          a.fmGain.gain.setTargetAtTime(freq * Math.pow(fmIndex, 1.5) * 3.0, time, 0.004);
           a.ringOsc.frequency.setTargetAtTime(freq * 0.502, time, 0.004);
 
           const A = getAttackSec(getEffectiveParam("attack"));
@@ -1832,11 +1845,10 @@
           const gateLen = stepDur * 0.68;
 
           const vca = a.vca.gain;
-          vca.cancelScheduledValues(time);
-          vca.setValueAtTime(Math.max(0.0001, vca.value), time);
+          retriggerParam(vca, time);
           vca.linearRampToValueAtTime(1.0, time + Math.min(A, gateLen * 0.8));
           vca.setTargetAtTime(S, time + Math.min(A, gateLen * 0.8), D * 0.35);
-          vca.setTargetAtTime(0.0001, time + Math.max(gateLen, A * 0.5), 0.025 + D * 0.18);
+          vca.setTargetAtTime(0.0001, time + Math.max(gateLen, A * 0.5), 0.03 + D * 0.18);
         }
         else if (state.engineId === "buchla") {
           const a = engAudio.buchla;
@@ -1847,25 +1859,23 @@
           a.principal.frequency.setTargetAtTime(freq, time, glide);
           a.subOsc.frequency.setTargetAtTime(freq * 0.5, time, glide);
           a.modOsc.frequency.setTargetAtTime(freq * modRat, time, glide);
-          a.modSqr.frequency.setTargetAtTime(freq * modRat, time, glide);
-          a.modGain.gain.setTargetAtTime(freq * Math.pow(modDep, 1.4) * 3.8, time, 0.003);
+          a.modTri.frequency.setTargetAtTime(freq * modRat, time, glide);
+          a.modGain.gain.setTargetAtTime(freq * Math.pow(modDep, 1.4) * 2.6, time, 0.004);
 
           const strike = getEffectiveParam("strike");
           const baseCut = getCutoffHz(getEffectiveParam("cutoff"));
-          const lpgDecay = 0.04 + Math.pow(getEffectiveParam("decay"), 1.8) * 1.55;
+          const lpgDecay = 0.05 + Math.pow(getEffectiveParam("decay"), 1.8) * 1.55;
           const hold = getEffectiveParam("sustain") * 0.65;
-          const atk = 0.002 + (1 - strike) * 0.045;
+          const atk = 0.004 + (1 - strike) * 0.045;
           const gateLen = stepDur * 0.55;
 
           const f = a.lpgFilter.frequency;
-          f.cancelScheduledValues(time);
-          f.setValueAtTime(Math.max(120, f.value), time);
-          f.linearRampToValueAtTime(Math.min(14000, baseCut * (0.8 + strike * 1.9)), time + atk);
-          f.setTargetAtTime(Math.max(120, baseCut * (0.12 + hold * 0.45)), time + atk, lpgDecay * 0.28);
+          retriggerParam(f, time);
+          f.linearRampToValueAtTime(Math.min(12500, baseCut * (0.75 + strike * 1.65)), time + atk);
+          f.setTargetAtTime(Math.max(120, baseCut * (0.14 + hold * 0.45)), time + atk, lpgDecay * 0.28);
 
           const vca = a.vca.gain;
-          vca.cancelScheduledValues(time);
-          vca.setValueAtTime(Math.max(0.0001, vca.value), time);
+          retriggerParam(vca, time);
           vca.linearRampToValueAtTime(1.0, time + atk);
           vca.setTargetAtTime(Math.max(0.001, hold * 0.7), time + atk, lpgDecay * 0.25);
           vca.setTargetAtTime(0.0001, time + Math.max(gateLen * 0.6, atk), lpgDecay * 0.42);
@@ -1877,18 +1887,18 @@
           const mallet = getEffectiveParam("mallet");
           const noiseTail = getEffectiveParam("noiseTail");
           const bright = getEffectiveParam("bright");
-          const atk = 0.002 + Math.pow(getEffectiveParam("attack"), 2) * 0.42;
-          const rel = 0.06 + Math.pow(getEffectiveParam("decay"), 1.8) * 2.1;
+          const atk = 0.004 + Math.pow(getEffectiveParam("attack"), 2) * 0.42;
+          const rel = 0.07 + Math.pow(getEffectiveParam("decay"), 1.8) * 2.0;
 
           const excSrc = ctx.createBufferSource();
           excSrc.buffer = master.noiseBuf;
           const excFilt = ctx.createBiquadFilter();
           excFilt.type = "lowpass";
-          excFilt.frequency.value = 500 + bright * 9000 + mallet * 4200;
+          excFilt.frequency.value = 350 + bright * 4500 + mallet * 2200;
           const excGain = ctx.createGain();
-          const burstDur = 0.015 + (1 - mallet) * 0.04 + noiseTail * 0.32 + atk * 0.5;
+          const burstDur = 0.014 + (1 - mallet) * 0.03 + noiseTail * 0.18 + atk * 0.4;
           excGain.gain.setValueAtTime(0.0001, time);
-          excGain.gain.linearRampToValueAtTime(0.55 + mallet * 0.55, time + 0.002 + atk * 0.2);
+          excGain.gain.linearRampToValueAtTime(0.26 + mallet * 0.24, time + 0.004 + atk * 0.2);
           excGain.gain.exponentialRampToValueAtTime(0.0001, time + burstDur);
 
           excSrc.connect(excFilt);
@@ -1897,8 +1907,7 @@
           excSrc.start(time, Math.random() * 0.5, burstDur + 0.02);
 
           const vca = a.vca.gain;
-          vca.cancelScheduledValues(time);
-          vca.setValueAtTime(Math.max(0.0001, vca.value), time);
+          retriggerParam(vca, time);
           vca.linearRampToValueAtTime(1.0, time + atk);
           vca.setTargetAtTime(0.0001, time + Math.max(atk, stepDur * 0.4), rel * 0.45);
         }
@@ -1921,22 +1930,20 @@
           const filtD = getDecaySec(getEffectiveParam("filtDecay"));
           const baseCut = getCutoffHz(getEffectiveParam("cutoff"));
           const envAmt = getEffectiveParam("envAmt");
-          const peakCut = Math.min(16500, baseCut + envAmt * 10500);
+          const peakCut = Math.min(13000, baseCut + envAmt * 8200);
           const gateLen = stepDur * 0.68;
 
           [a.filter1.frequency, a.filter2.frequency].forEach(fp => {
-            fp.cancelScheduledValues(time);
-            fp.setValueAtTime(Math.max(60, baseCut), time);
-            fp.linearRampToValueAtTime(peakCut, time + Math.min(A + 0.004, gateLen * 0.6));
-            fp.setTargetAtTime(baseCut, time + Math.min(A + 0.004, gateLen * 0.6), filtD * 0.30);
+            retriggerParam(fp, time);
+            fp.linearRampToValueAtTime(peakCut, time + Math.min(A + 0.006, gateLen * 0.6));
+            fp.setTargetAtTime(baseCut, time + Math.min(A + 0.006, gateLen * 0.6), filtD * 0.30);
           });
 
           const vca = a.vca.gain;
-          vca.cancelScheduledValues(time);
-          vca.setValueAtTime(Math.max(0.0001, vca.value), time);
+          retriggerParam(vca, time);
           vca.linearRampToValueAtTime(1.0, time + Math.min(A, gateLen * 0.8));
           vca.setTargetAtTime(S, time + Math.min(A, gateLen * 0.8), D * 0.35);
-          vca.setTargetAtTime(0.0001, time + Math.max(gateLen, A * 0.5), 0.025 + D * 0.2);
+          vca.setTargetAtTime(0.0001, time + Math.max(gateLen, A * 0.5), 0.03 + D * 0.2);
         }
         else if (state.engineId === "granular") {
           const a = engAudio.granular;
@@ -1946,11 +1953,10 @@
           const gateLen = stepDur * 0.82;
 
           const vca = a.vca.gain;
-          vca.cancelScheduledValues(time);
-          vca.setValueAtTime(Math.max(0.0001, vca.value), time);
+          retriggerParam(vca, time);
           vca.linearRampToValueAtTime(1.0, time + Math.min(A, gateLen * 0.75));
           vca.setTargetAtTime(S, time + Math.min(A, gateLen * 0.75), D * 0.4);
-          vca.setTargetAtTime(0.0001, time + Math.max(gateLen, A * 0.5), 0.04 + D * 0.25);
+          vca.setTargetAtTime(0.0001, time + Math.max(gateLen, A * 0.5), 0.045 + D * 0.25);
         }
       }
 
@@ -1960,9 +1966,9 @@
       function tickGranularGrains() {
         if (!ctx || !state.running || state.engineId !== "granular" || !granularBuffer || isMicSampling) return;
         const pos = getEffectiveParam("pos");
-        const span = 0.02 + getEffectiveParam("span") * 0.98;
-        const grainDur = 0.015 + getEffectiveParam("grainSize") * 0.365;
-        const density = 3 + getEffectiveParam("density") * 33;
+        const span = 0.04 + getEffectiveParam("span") * 0.96;
+        const grainDur = 0.028 + getEffectiveParam("grainSize") * 0.35;
+        const density = 3 + getEffectiveParam("density") * 28;
         const shape = getEffectiveParam("shape");
         const pitchSt = (getEffectiveParam("pitch") - 0.5) * 24;
         const pitchTrack = getEffectiveParam("pitchTrack");
@@ -1977,24 +1983,25 @@
           const bufDur = granularBuffer.duration;
           const jitter = (Math.random() - 0.5) * spray * 0.26;
           const normStart = ((pos + Math.random() * span + jitter) % 1 + 1) % 1;
-          const offsetSec = normStart * Math.max(0.02, bufDur - 0.02);
+          const offsetSec = normStart * Math.max(0.03, bufDur - 0.03);
 
           const noteRatio = 1 + (lastNoteFreq / 130.81 - 1) * pitchTrack;
-          const octMult = Math.random() < shimmer * 0.65 ? 2.0 : 1.0;
-          const detuneMult = 1 + (Math.random() - 0.5) * detune * 0.16;
-          const rate = Math.max(0.25, Math.min(4.0, noteRatio * Math.pow(2, pitchSt / 12) * octMult * detuneMult));
+          const octMult = Math.random() < shimmer * 0.55 ? 2.0 : 1.0;
+          const detuneMult = 1 + (Math.random() - 0.5) * detune * 0.14;
+          const rate = Math.max(0.25, Math.min(3.0, noteRatio * Math.pow(2, pitchSt / 12) * octMult * detuneMult));
 
           const src = ctx.createBufferSource();
           src.buffer = granularBuffer;
           src.playbackRate.value = rate;
 
           const g = ctx.createGain();
-          const amp = Math.min(0.65, 0.85 / Math.sqrt(Math.max(1, density * grainDur)));
+          const amp = Math.min(0.45, 0.55 / Math.sqrt(Math.max(1, density * grainDur)));
           const t0 = nextGrainTime;
-          const peakRatio = 0.12 + shape * 0.42; // sharp pluck vs smooth Hann
+          const atkTime = Math.max(0.008, grainDur * (0.22 + shape * 0.28));
+          const relTime = Math.max(0.010, grainDur - atkTime);
           g.gain.setValueAtTime(0.0001, t0);
-          g.gain.linearRampToValueAtTime(amp, t0 + grainDur * peakRatio);
-          g.gain.exponentialRampToValueAtTime(0.0001, t0 + grainDur);
+          g.gain.linearRampToValueAtTime(amp, t0 + atkTime);
+          g.gain.linearRampToValueAtTime(0.0001, t0 + atkTime + relTime);
 
           src.connect(g);
           g.connect(engAudio.granular.grainBus);
@@ -2003,7 +2010,7 @@
           activeGrainsVis.push({ norm: normStart, born: performance.now(), dur: grainDur * 1000 });
           if (activeGrainsVis.length > 32) activeGrainsVis.shift();
 
-          nextGrainTime += period * (0.7 + Math.random() * 0.6);
+          nextGrainTime += period * (0.75 + Math.random() * 0.5);
         }
       }
 
@@ -2064,11 +2071,11 @@
                 const a = Math.abs(recorded[i]);
                 if (a > peak) peak = a;
               }
-              const normGain = Math.min(8, 0.9 / peak);
+              const normGain = Math.min(6, 0.85 / peak);
               const buf = ctx.createBuffer(1, targetSamples, ctx.sampleRate);
               const out = buf.getChannelData(0);
               for (let i = 0; i < targetSamples; i++) {
-                const fade = Math.min(1, i / 256, (targetSamples - 1 - i) / 256);
+                const fade = Math.min(1, i / 360, (targetSamples - 1 - i) / 360);
                 out[i] = Math.max(-1, Math.min(1, recorded[i] * normGain)) * fade;
               }
               granularBuffer = buf;
@@ -2172,7 +2179,7 @@
           clearInterval(schedulerTimer);
           Object.values(engAudio).forEach(a => {
             if (a?.vca) {
-              a.vca.gain.cancelScheduledValues(ctx.currentTime);
+              retriggerParam(a.vca.gain, ctx.currentTime);
               a.vca.gain.setTargetAtTime(0.0001, ctx.currentTime, 0.03);
             }
           });
@@ -2294,7 +2301,7 @@
         g.clearRect(0, 0, w, h);
 
         const pos = getEffectiveParam("pos");
-        const span = 0.02 + getEffectiveParam("span") * 0.98;
+        const span = 0.04 + getEffectiveParam("span") * 0.96;
         const x1 = pos * w;
         const x2 = (pos + span) * w;
 
@@ -3046,15 +3053,19 @@
       document.getElementById("randomizeBtn").addEventListener("click", () => {
         getCurrentEngine().params.forEach(p => {
           let v = Math.random();
-          if (p.id === "attack") v = Math.pow(Math.random(), 2.2) * 0.55;
-          if (p.id === "cutoff") v = 0.28 + Math.random() * 0.72;
-          if (p.id === "resonance") v = Math.random() * 0.72;
-          if (p.id === "glide") v = Math.random() * 0.35;
-          if (p.id === "osc1Level" || p.id === "osc2Level") v = 0.4 + Math.random() * 0.6;
-          if (p.id === "noise") v = Math.random() * 0.25;
-          if (p.id === "span") v = 0.12 + Math.random() * 0.78;
-          if (p.id === "pitch") v = 0.25 + Math.random() * 0.5;
-          if (p.id === "pitchTrack") v = 0.3 + Math.random() * 0.7;
+          if (p.id === "attack") v = Math.pow(Math.random(), 2.2) * 0.45;
+          if (p.id === "cutoff") v = 0.30 + Math.random() * 0.70;
+          if (p.id === "resonance") v = Math.random() * 0.55;
+          if (p.id === "fold" || p.id === "timbre") v = Math.random() * 0.65;
+          if (p.id === "ringFb" || p.id === "amDepth") v = Math.random() * 0.45;
+          if (p.id === "fmIndex" || p.id === "modDepth") v = 0.05 + Math.random() * 0.58;
+          if (p.id === "drive") v = Math.random() * 0.48;
+          if (p.id === "noise" || p.id === "noiseTail") v = Math.random() * 0.16;
+          if (p.id === "glide") v = Math.random() * 0.30;
+          if (p.id === "osc1Level" || p.id === "osc2Level") v = 0.45 + Math.random() * 0.55;
+          if (p.id === "span") v = 0.14 + Math.random() * 0.76;
+          if (p.id === "pitch") v = 0.28 + Math.random() * 0.44;
+          if (p.id === "pitchTrack") v = 0.35 + Math.random() * 0.65;
           p.val = v;
 
           const track = document.querySelector(`[data-slider="syn-${p.id}"]`);
