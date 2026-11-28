@@ -1,0 +1,1457 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="default" />
+  <title>01—03</title>
+  <style>
+    :root {
+      --bg: #ffffff;
+      --fg: #111111;
+      --muted: #999999;
+      --line: #e5e5e5;
+      --line-strong: #cccccc;
+      --font-sans: -apple-system, BlinkMacSystemFont, "Helvetica Neue", Arial, sans-serif;
+      --font-mono: ui-monospace, "SF Mono", Menlo, Monaco, monospace;
+      --safe-top: env(safe-area-inset-top, 12px);
+      --safe-bottom: env(safe-area-inset-bottom, 16px);
+    }
+
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+      -webkit-tap-highlight-color: transparent;
+      -webkit-user-select: none;
+      user-select: none;
+    }
+
+    html, body {
+      width: 100%;
+      height: 100dvh;
+      overflow: hidden;
+      background: var(--bg);
+      color: var(--fg);
+      font-family: var(--font-sans);
+      font-weight: 300;
+      -webkit-font-smoothing: antialiased;
+    }
+
+    .app {
+      display: flex;
+      flex-direction: column;
+      width: 100%;
+      height: 100dvh;
+      padding-top: var(--safe-top);
+      padding-bottom: var(--safe-bottom);
+    }
+
+    /* TOP NAVIGATION */
+    .topbar {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 10px 22px 12px;
+      border-bottom: 1px solid var(--line);
+      flex-shrink: 0;
+    }
+
+    .nav-tabs {
+      display: flex;
+      gap: 18px;
+      align-items: center;
+    }
+
+    .nav-tab {
+      background: none;
+      border: none;
+      padding: 4px 0;
+      font-family: var(--font-mono);
+      font-size: 10px;
+      letter-spacing: 0.14em;
+      color: var(--muted);
+      cursor: pointer;
+      position: relative;
+      transition: color 0.2s ease;
+    }
+
+    .nav-tab.active {
+      color: var(--fg);
+    }
+
+    .nav-tab.active::after {
+      content: "";
+      position: absolute;
+      left: 0;
+      right: 0;
+      bottom: -2px;
+      height: 1px;
+      background: var(--fg);
+    }
+
+    .play-btn {
+      background: none;
+      border: 1px solid var(--line-strong);
+      color: var(--fg);
+      font-family: var(--font-mono);
+      font-size: 10px;
+      letter-spacing: 0.16em;
+      padding: 6px 12px;
+      cursor: pointer;
+      display: flex;
+      align-items: center;
+      gap: 7px;
+      transition: background 0.15s ease, color 0.15s ease, border-color 0.15s ease;
+    }
+
+    .play-btn.running {
+      background: var(--fg);
+      color: var(--bg);
+      border-color: var(--fg);
+    }
+
+    .play-dot {
+      width: 5px;
+      height: 5px;
+      border-radius: 50%;
+      background: currentColor;
+      opacity: 0.4;
+    }
+
+    .play-btn.running .play-dot {
+      opacity: 1;
+    }
+
+    /* SWIPE VIEWPORT */
+    .viewport {
+      flex: 1;
+      width: 100%;
+      overflow: hidden;
+      position: relative;
+    }
+
+    .pages {
+      display: flex;
+      width: 300%;
+      height: 100%;
+      will-change: transform;
+      transition: transform 0.34s cubic-bezier(0.22, 1, 0.36, 1);
+    }
+
+    .pages.dragging {
+      transition: none;
+    }
+
+    .page {
+      width: 33.3333%;
+      height: 100%;
+      padding: 16px 22px 14px;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      overflow-y: auto;
+      -webkit-overflow-scrolling: touch;
+    }
+
+    .section-head {
+      display: flex;
+      justify-content: space-between;
+      align-items: baseline;
+      margin-bottom: 12px;
+    }
+
+    .title {
+      font-size: 10px;
+      font-family: var(--font-mono);
+      letter-spacing: 0.2em;
+      color: var(--muted);
+      text-transform: uppercase;
+    }
+
+    .micro-btn {
+      background: none;
+      border: 1px solid var(--line-strong);
+      color: var(--fg);
+      font-family: var(--font-mono);
+      font-size: 9px;
+      letter-spacing: 0.16em;
+      padding: 5px 10px;
+      cursor: pointer;
+    }
+
+    .micro-btn:active {
+      background: var(--fg);
+      color: var(--bg);
+      border-color: var(--fg);
+    }
+
+    /* PAGE 1: TURING MACHINE */
+    .matrix {
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+      margin: 4px 0 18px;
+    }
+
+    .bar-row {
+      display: flex;
+      align-items: flex-end;
+      gap: 8px;
+    }
+
+    .bar-label {
+      font-family: var(--font-mono);
+      font-size: 9px;
+      color: var(--muted);
+      width: 16px;
+      padding-bottom: 2px;
+    }
+
+    .steps-row {
+      flex: 1;
+      display: grid;
+      grid-template-columns: repeat(16, 1fr);
+      gap: 3px;
+      height: 30px;
+      align-items: end;
+      border-bottom: 1px solid var(--line);
+      padding-bottom: 3px;
+    }
+
+    .step-cell {
+      height: 100%;
+      display: flex;
+      align-items: flex-end;
+      justify-content: center;
+      cursor: pointer;
+      position: relative;
+    }
+
+    .step-bar {
+      width: 2px;
+      background: var(--fg);
+      transition: height 0.08s ease, opacity 0.08s ease;
+    }
+
+    .step-cell.muted .step-bar {
+      height: 2px !important;
+      opacity: 0.18;
+    }
+
+    .step-cell.active::after {
+      content: "";
+      position: absolute;
+      bottom: -4px;
+      width: 4px;
+      height: 4px;
+      border-radius: 50%;
+      background: var(--fg);
+    }
+
+    /* CONTROLS & MINIMAL SLIDERS */
+    .controls-stack {
+      display: flex;
+      flex-direction: column;
+      gap: 14px;
+    }
+
+    .select-row {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      border-bottom: 1px solid var(--line);
+      padding-bottom: 10px;
+    }
+
+    .label-txt {
+      font-family: var(--font-mono);
+      font-size: 10px;
+      letter-spacing: 0.14em;
+      color: var(--fg);
+      text-transform: uppercase;
+    }
+
+    .minimal-select {
+      appearance: none;
+      -webkit-appearance: none;
+      background: transparent;
+      border: none;
+      font-family: var(--font-mono);
+      font-size: 11px;
+      letter-spacing: 0.08em;
+      color: var(--fg);
+      text-align: right;
+      text-align-last: right;
+      padding: 4px 14px 4px 8px;
+      cursor: pointer;
+      outline: none;
+      background-image: linear-gradient(45deg, transparent 50%, var(--fg) 50%),
+                        linear-gradient(135deg, var(--fg) 50%, transparent 50%);
+      background-position: calc(100% - 6px) 50%, calc(100% - 2px) 50%;
+      background-size: 4px 4px, 4px 4px;
+      background-repeat: no-repeat;
+    }
+
+    .slider-block {
+      display: flex;
+      flex-direction: column;
+      gap: 3px;
+    }
+
+    .slider-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: baseline;
+    }
+
+    .slider-val {
+      font-family: var(--font-mono);
+      font-size: 10px;
+      color: var(--muted);
+      font-variant-numeric: tabular-nums;
+    }
+
+    .slider-track {
+      position: relative;
+      height: 24px;
+      display: flex;
+      align-items: center;
+      touch-action: none;
+      cursor: pointer;
+    }
+
+    .slider-rail {
+      width: 100%;
+      height: 1px;
+      background: var(--line-strong);
+      position: relative;
+    }
+
+    .slider-fill {
+      position: absolute;
+      top: 0;
+      left: 0;
+      height: 1px;
+      background: var(--fg);
+      pointer-events: none;
+    }
+
+    .slider-center-mark {
+      position: absolute;
+      left: 50%;
+      top: -3px;
+      width: 1px;
+      height: 7px;
+      background: var(--line-strong);
+      pointer-events: none;
+    }
+
+    .slider-thumb {
+      position: absolute;
+      top: 50%;
+      width: 9px;
+      height: 9px;
+      background: var(--bg);
+      border: 1px solid var(--fg);
+      transform: translate(-50%, -50%);
+      pointer-events: none;
+    }
+
+    .slider-mod-dot {
+      position: absolute;
+      top: 50%;
+      width: 3px;
+      height: 7px;
+      background: var(--fg);
+      transform: translate(-50%, -50%);
+      pointer-events: none;
+      opacity: 0;
+    }
+
+    /* PAGE 2: SOUND GENERATOR */
+    .synth-grid {
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      flex: 1;
+      gap: 4px;
+    }
+
+    .synth-grid .slider-track {
+      height: 21px;
+    }
+
+    .rand-btn {
+      width: 100%;
+      margin-top: 8px;
+      padding: 11px;
+      background: none;
+      border: 1px solid var(--fg);
+      color: var(--fg);
+      font-family: var(--font-mono);
+      font-size: 10px;
+      letter-spacing: 0.24em;
+      text-transform: uppercase;
+      cursor: pointer;
+      flex-shrink: 0;
+      transition: background 0.12s ease, color 0.12s ease;
+    }
+
+    .rand-btn:active {
+      background: var(--fg);
+      color: var(--bg);
+    }
+
+    /* PAGE 3: MODULATORS */
+    .mods-list {
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      flex: 1;
+      gap: 10px;
+    }
+
+    .mod-card {
+      border-top: 1px solid var(--line);
+      padding-top: 10px;
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+    }
+
+    .mod-top {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+    }
+
+    .mod-id {
+      display: flex;
+      align-items: center;
+      gap: 7px;
+      font-family: var(--font-mono);
+      font-size: 10px;
+      letter-spacing: 0.15em;
+    }
+
+    .mod-led {
+      width: 5px;
+      height: 5px;
+      border: 1px solid var(--fg);
+      border-radius: 50%;
+      background: var(--fg);
+      opacity: 0.15;
+    }
+
+    .wave-group {
+      display: flex;
+      gap: 4px;
+    }
+
+    .wave-btn {
+      background: none;
+      border: 1px solid transparent;
+      font-family: var(--font-mono);
+      font-size: 9px;
+      letter-spacing: 0.08em;
+      color: var(--muted);
+      padding: 3px 6px;
+      cursor: pointer;
+    }
+
+    .wave-btn.active {
+      color: var(--fg);
+      border-color: var(--fg);
+    }
+
+    .mod-selects {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 12px;
+    }
+
+    .mod-select-wrap {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+    }
+
+    .mod-select-wrap span {
+      font-family: var(--font-mono);
+      font-size: 9px;
+      color: var(--muted);
+      letter-spacing: 0.1em;
+    }
+
+    .mod-card .slider-track {
+      height: 20px;
+    }
+  </style>
+</head>
+<body>
+  <div class="app">
+    <header class="topbar">
+      <nav class="nav-tabs">
+        <button class="nav-tab active" data-page="0">01 TURING</button>
+        <button class="nav-tab" data-page="1">02 SYNTH</button>
+        <button class="nav-tab" data-page="2">03 MOD</button>
+      </nav>
+      <button class="play-btn" id="playBtn">
+        <span class="play-dot"></span>
+        <span id="playLabel">START</span>
+      </button>
+    </header>
+
+    <main class="viewport" id="viewport">
+      <div class="pages" id="pages">
+
+        <!-- PAGE 1: TURING MACHINE -->
+        <section class="page" data-page-index="0">
+          <div>
+            <div class="section-head">
+              <span class="title">4-Bar Shift Register</span>
+              <button class="micro-btn" id="reseedBtn">RESEED</button>
+            </div>
+            <div class="matrix" id="matrix"></div>
+          </div>
+
+          <div class="controls-stack">
+            <div class="select-row">
+              <span class="label-txt">Scale</span>
+              <select class="minimal-select" id="scaleSelect"></select>
+            </div>
+
+            <div class="slider-block" data-tm="tempo">
+              <div class="slider-header">
+                <span class="label-txt">Tempo</span>
+                <span class="slider-val" id="val-tempo">118 BPM</span>
+              </div>
+              <div class="slider-track" data-slider="tm-tempo">
+                <div class="slider-rail">
+                  <div class="slider-fill"></div>
+                  <div class="slider-thumb"></div>
+                </div>
+              </div>
+            </div>
+
+            <div class="slider-block" data-tm="drift">
+              <div class="slider-header">
+                <span class="label-txt">Drift</span>
+                <span class="slider-val" id="val-drift">12%</span>
+              </div>
+              <div class="slider-track" data-slider="tm-drift">
+                <div class="slider-rail">
+                  <div class="slider-fill"></div>
+                  <div class="slider-thumb"></div>
+                </div>
+              </div>
+            </div>
+
+            <div class="slider-block" data-tm="gate">
+              <div class="slider-header">
+                <span class="label-txt">Gate Density</span>
+                <span class="slider-val" id="val-gate">62%</span>
+              </div>
+              <div class="slider-track" data-slider="tm-gate">
+                <div class="slider-rail">
+                  <div class="slider-fill"></div>
+                  <div class="slider-thumb"></div>
+                </div>
+              </div>
+            </div>
+          </div>
+        </section>
+
+        <!-- PAGE 2: SOUND GENERATOR -->
+        <section class="page" data-page-index="1">
+          <div class="section-head">
+            <span class="title">Hybrid FM / Fold Engine</span>
+            <span class="slider-val" id="noteReadout">—</span>
+          </div>
+
+          <div class="synth-grid" id="synthSliders"></div>
+
+          <button class="rand-btn" id="randomizeBtn">RANDOMIZE ALL</button>
+        </section>
+
+        <!-- PAGE 3: 4 MODULATORS -->
+        <section class="page" data-page-index="2">
+          <div class="section-head">
+            <span class="title">Tempo-Synced LFOs</span>
+            <span class="slider-val">4 CHANNELS</span>
+          </div>
+
+          <div class="mods-list" id="modsList"></div>
+        </section>
+
+      </div>
+    </main>
+  </div>
+
+  <script>
+    (() => {
+      "use strict";
+
+      /* =========================================================
+         1. SCALES & DATA MODEL
+      ========================================================= */
+      const SCALES = [
+        { name: "MINOR PENTATONIC", intervals: [0, 3, 5, 7, 10] },
+        { name: "MAJOR PENTATONIC", intervals: [0, 2, 4, 7, 9] },
+        { name: "AEOLIAN (MINOR)",  intervals: [0, 2, 3, 5, 7, 8, 10] },
+        { name: "DORIAN",           intervals: [0, 2, 3, 5, 7, 9, 10] },
+        { name: "PHRYGIAN",         intervals: [0, 1, 3, 5, 7, 8, 10] },
+        { name: "LYDIAN",           intervals: [0, 2, 4, 6, 7, 9, 11] },
+        { name: "HIRAJOSHI",        intervals: [0, 2, 3, 7, 8] },
+        { name: "WHOLE TONE",       intervals: [0, 2, 4, 6, 8, 10] },
+        { name: "HARMONIC MINOR",   intervals: [0, 2, 3, 5, 7, 8, 11] },
+        { name: "CHROMATIC",        intervals: [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11] }
+      ];
+
+      const SYNTH_PARAMS = [
+        { id: "fmIndex",   label: "FM Index",     val: 0.34, fmt: v => `${Math.round(v * 100)}%` },
+        { id: "fmRatio",   label: "FM Ratio",     val: 0.28, fmt: v => `${getRatioVal(v).toFixed(2)}x` },
+        { id: "fold",      label: "Wavefold",     val: 0.22, fmt: v => `${Math.round(v * 100)}%` },
+        { id: "ringFb",    label: "Ring / FB",    val: 0.16, fmt: v => `${Math.round(v * 100)}%` },
+        { id: "comb",      label: "Comb Body",    val: 0.20, fmt: v => `${Math.round(v * 100)}%` },
+        { id: "cutoff",    label: "Cutoff",       val: 0.68, fmt: v => `${Math.round(getCutoffHz(v))} Hz` },
+        { id: "resonance", label: "Resonance",    val: 0.24, fmt: v => `${(0.5 + v * 17.5).toFixed(1)}` },
+        { id: "attack",    label: "Attack",       val: 0.04, fmt: v => `${Math.round(getAttackSec(v) * 1000)} ms` },
+        { id: "decay",     label: "Decay",        val: 0.36, fmt: v => `${Math.round(getDecaySec(v) * 1000)} ms` },
+        { id: "sustain",   label: "Sustain",      val: 0.26, fmt: v => `${Math.round(v * 100)}%` }
+      ];
+
+      const DIVISIONS = [
+        { label: "4/1",  beats: 16 },
+        { label: "2/1",  beats: 8 },
+        { label: "1/1",  beats: 4 },
+        { label: "1/2",  beats: 2 },
+        { label: "1/4.", beats: 1.5 },
+        { label: "1/4",  beats: 1 },
+        { label: "1/8",  beats: 0.5 },
+        { label: "1/8T", beats: 1 / 3 },
+        { label: "1/16", beats: 0.25 },
+        { label: "1/32", beats: 0.125 }
+      ];
+
+      const WAVEFORMS = ["SIN", "TRI", "SAW", "SQR", "S&H"];
+
+      const state = {
+        page: 0,
+        running: false,
+        tempo: 118,       // 40..220
+        drift: 0.12,      // 0..1
+        gateDensity: 0.62,// 0..1
+        scaleIndex: 0,
+        currentStep: 0,
+        steps: [],        // 64 steps { pitch: 0..1, gateVal: 0..1 }
+        mods: [
+          { wave: "SIN", divIndex: 3, target: "cutoff",    amount: 0.0, phase: 0, shVal: 0, lastCycle: -1 },
+          { wave: "TRI", divIndex: 5, target: "fold",      amount: 0.0, phase: 0, shVal: 0, lastCycle: -1 },
+          { wave: "S&H", divIndex: 6, target: "fmIndex",   amount: 0.0, phase: 0, shVal: 0, lastCycle: -1 },
+          { wave: "SAW", divIndex: 2, target: "comb",      amount: 0.0, phase: 0, shVal: 0, lastCycle: -1 }
+        ],
+        modOffsets: {}
+      };
+
+      function getRatioVal(norm) {
+        // Musical harmonic + weird inharmonic sweep 0.25x to 8.0x
+        const stops = [0.25, 0.5, 0.75, 1.0, 1.414, 1.5, 2.0, 2.718, 3.0, 4.0, 5.5, 7.0, 8.0];
+        const pos = norm * (stops.length - 1);
+        const idx = Math.floor(pos);
+        const frac = pos - idx;
+        if (idx >= stops.length - 1) return stops[stops.length - 1];
+        return stops[idx] + (stops[idx + 1] - stops[idx]) * frac;
+      }
+
+      function getCutoffHz(norm) {
+        return 75 * Math.pow(210, Math.max(0, Math.min(1, norm)));
+      }
+
+      function getAttackSec(norm) {
+        return 0.003 + Math.pow(norm, 2.2) * 0.85;
+      }
+
+      function getDecaySec(norm) {
+        return 0.03 + Math.pow(norm, 2.0) * 1.4;
+      }
+
+      function initSteps() {
+        state.steps = Array.from({ length: 64 }, () => ({
+          pitch: Math.random(),
+          gateVal: Math.random()
+        }));
+      }
+      initSteps();
+
+      /* =========================================================
+         2. WEB AUDIO HYBRID SYNTHESIZER
+      ========================================================= */
+      let ctx = null;
+      let audio = null;
+      let lastNoteFreq = 130.81; // C3
+      let activeNoteEnd = 0;
+
+      function makeFoldCurve(samples = 2048) {
+        const curve = new Float32Array(samples);
+        for (let i = 0; i < samples; i++) {
+          const x = (i * 2) / (samples - 1) - 1; // -1..1
+          curve[i] = Math.sin(x * Math.PI * 2.5);
+        }
+        return curve;
+      }
+
+      function makeSoftClipCurve(samples = 1024) {
+        const curve = new Float32Array(samples);
+        for (let i = 0; i < samples; i++) {
+          const x = (i * 2) / (samples - 1) - 1;
+          curve[i] = Math.tanh(x * 1.8);
+        }
+        return curve;
+      }
+
+      function initAudio() {
+        if (ctx) return;
+        const AudioCtx = window.AudioContext || window.webkitAudioContext;
+        ctx = new AudioCtx();
+
+        // Oscillators
+        const carrier = ctx.createOscillator();
+        carrier.type = "sine";
+        carrier.frequency.value = lastNoteFreq;
+
+        const modOsc = ctx.createOscillator();
+        modOsc.type = "sine";
+        modOsc.frequency.value = lastNoteFreq * 1.5;
+
+        const ringOsc = ctx.createOscillator();
+        ringOsc.type = "triangle";
+        ringOsc.frequency.value = lastNoteFreq * 0.5;
+
+        // Modulator self-feedback loop (requires tiny delay)
+        const modFbDelay = ctx.createDelay(0.05);
+        modFbDelay.delayTime.value = 0.002;
+        const modFbGain = ctx.createGain();
+        modFbGain.gain.value = 0;
+        modOsc.connect(modFbDelay);
+        modFbDelay.connect(modFbGain);
+        modFbGain.connect(modOsc.frequency);
+
+        // FM Index -> Carrier frequency
+        const fmGain = ctx.createGain();
+        fmGain.gain.value = 0;
+        modOsc.connect(fmGain);
+        fmGain.connect(carrier.frequency);
+
+        // Ring Modulator + Dry/Wet blend
+        const dryGain = ctx.createGain();
+        dryGain.gain.value = 1;
+
+        const ringMult = ctx.createGain();
+        ringMult.gain.value = 0;
+        ringOsc.connect(ringMult.gain);
+
+        const ringWet = ctx.createGain();
+        ringWet.gain.value = 0;
+
+        carrier.connect(dryGain);
+        carrier.connect(ringMult);
+        ringMult.connect(ringWet);
+
+        const preFold = ctx.createGain();
+        preFold.gain.value = 1;
+        dryGain.connect(preFold);
+        ringWet.connect(preFold);
+
+        // West-coast Wavefolder
+        const foldDrive = ctx.createGain();
+        foldDrive.gain.value = 0.25;
+        const foldShaper = ctx.createWaveShaper();
+        foldShaper.curve = makeFoldCurve();
+        foldShaper.oversample = "2x";
+        const foldComp = ctx.createGain();
+        foldComp.gain.value = 0.9;
+
+        preFold.connect(foldDrive);
+        foldDrive.connect(foldShaper);
+        foldShaper.connect(foldComp);
+
+        // Tuned Comb Resonator (micro-delay feedback)
+        const combDry = ctx.createGain();
+        combDry.gain.value = 1;
+        const combDelay = ctx.createDelay(0.1);
+        combDelay.delayTime.value = 0.008;
+        const combDamp = ctx.createBiquadFilter();
+        combDamp.type = "lowpass";
+        combDamp.frequency.value = 5500;
+        const combFb = ctx.createGain();
+        combFb.gain.value = 0;
+        const combWet = ctx.createGain();
+        combWet.gain.value = 0;
+
+        foldComp.connect(combDry);
+        foldComp.connect(combDelay);
+        combDelay.connect(combDamp);
+        combDamp.connect(combFb);
+        combFb.connect(combDelay);
+        combDamp.connect(combWet);
+
+        // Resonant Filter
+        const filter = ctx.createBiquadFilter();
+        filter.type = "lowpass";
+        filter.frequency.value = 3000;
+        filter.Q.value = 2;
+
+        combDry.connect(filter);
+        combWet.connect(filter);
+
+        // Safety soft-clipper before VCA
+        const softClip = ctx.createWaveShaper();
+        softClip.curve = makeSoftClipCurve();
+        softClip.oversample = "2x";
+        filter.connect(softClip);
+
+        // VCA (ADS Envelope)
+        const vca = ctx.createGain();
+        vca.gain.value = 0;
+        softClip.connect(vca);
+
+        // Master Limiter & Output
+        const limiter = ctx.createDynamicsCompressor();
+        limiter.threshold.value = -10;
+        limiter.knee.value = 12;
+        limiter.ratio.value = 12;
+        limiter.attack.value = 0.002;
+        limiter.release.value = 0.12;
+
+        const masterGain = ctx.createGain();
+        masterGain.gain.value = 0.65;
+
+        vca.connect(limiter);
+        limiter.connect(masterGain);
+        masterGain.connect(ctx.destination);
+
+        carrier.start();
+        modOsc.start();
+        ringOsc.start();
+
+        audio = {
+          carrier, modOsc, ringOsc,
+          modFbGain, fmGain,
+          dryGain, ringWet,
+          foldDrive, foldComp,
+          combDelay, combFb, combDry, combWet,
+          filter, vca
+        };
+
+        applySynthParams(ctx.currentTime);
+      }
+
+      function getEffectiveParam(id) {
+        const p = SYNTH_PARAMS.find(s => s.id === id);
+        const mod = state.modOffsets[id] || 0;
+        return Math.max(0, Math.min(1, p.val + mod));
+      }
+
+      function applySynthParams(time) {
+        if (!ctx || !audio) return;
+        const t = time ?? ctx.currentTime;
+        const tc = 0.015; // smooth anti-zipper time constant
+
+        const fmIndex = getEffectiveParam("fmIndex");
+        const fmRatio = getRatioVal(getEffectiveParam("fmRatio"));
+        const fold    = getEffectiveParam("fold");
+        const ringFb  = getEffectiveParam("ringFb");
+        const comb    = getEffectiveParam("comb");
+        const cutoff  = getCutoffHz(getEffectiveParam("cutoff"));
+        const reso    = 0.5 + getEffectiveParam("resonance") * 17.5;
+
+        audio.modOsc.frequency.setTargetAtTime(lastNoteFreq * fmRatio, t, tc);
+        audio.fmGain.gain.setTargetAtTime(lastNoteFreq * Math.pow(fmIndex, 1.5) * 9.5, t, tc);
+        audio.modFbGain.gain.setTargetAtTime(lastNoteFreq * ringFb * 1.4, t, tc);
+
+        audio.ringOsc.frequency.setTargetAtTime(lastNoteFreq * 0.502, t, tc);
+        audio.dryGain.gain.setTargetAtTime(1 - ringFb * 0.78, t, tc);
+        audio.ringWet.gain.setTargetAtTime(ringFb * 1.25, t, tc);
+
+        // Wavefolder drive sweeps from gentle linear region to multiple folds
+        const drive = 0.18 + Math.pow(fold, 1.5) * 1.25;
+        const comp  = 1.15 - fold * 0.45;
+        audio.foldDrive.gain.setTargetAtTime(drive, t, tc);
+        audio.foldComp.gain.setTargetAtTime(comp, t, tc);
+
+        // Tuned Comb body
+        const combTime = Math.max(0.0012, Math.min(0.04, (1 / lastNoteFreq) * (0.5 + (1 - comb) * 1.5)));
+        audio.combDelay.delayTime.setTargetAtTime(combTime, t, tc);
+        audio.combFb.gain.setTargetAtTime(comb * 0.87, t, tc);
+        audio.combDry.gain.setTargetAtTime(1 - comb * 0.35, t, tc);
+        audio.combWet.gain.setTargetAtTime(comb * 0.85, t, tc);
+
+        // Resonant Filter
+        audio.filter.frequency.setTargetAtTime(cutoff, t, tc);
+        audio.filter.Q.setTargetAtTime(reso, t, tc);
+      }
+
+      /* =========================================================
+         3. TURING MACHINE SCHEDULER
+      ========================================================= */
+      const NOTE_NAMES = ["C", "C#", "D", "D#", "E", "F", "F#", "G", "G#", "A", "A#", "B"];
+
+      function quantizePitch(norm) {
+        const intervals = SCALES[state.scaleIndex].intervals;
+        const octaves = 2.5;
+        const totalNotes = Math.floor(intervals.length * octaves);
+        const idx = Math.min(totalNotes - 1, Math.floor(norm * totalNotes));
+        const oct = Math.floor(idx / intervals.length);
+        const deg = intervals[idx % intervals.length];
+        const midi = 36 + oct * 12 + deg; // C2 upward
+        const freq = 440 * Math.pow(2, (midi - 69) / 12);
+        const label = `${NOTE_NAMES[midi % 12]}${Math.floor(midi / 12) - 1}`;
+        return { freq, label };
+      }
+
+      let nextNoteTime = 0;
+      let schedulerTimer = null;
+
+      function scheduleStep(stepIndex, time) {
+        const step = state.steps[stepIndex];
+        const stepDur = 60 / state.tempo / 4; // 16th note
+
+        // Turing mutation before/on playback
+        if (state.drift > 0.001 && Math.random() < state.drift) {
+          if (state.drift > 0.85) {
+            step.pitch = Math.random();
+            step.gateVal = Math.random();
+          } else {
+            // Subtle shift-register flip
+            step.pitch = Math.max(0, Math.min(0.999, step.pitch + (Math.random() - 0.5) * 0.45));
+            if (Math.random() < 0.4) step.gateVal = Math.random();
+          }
+        }
+
+        const gateOn = step.gateVal < state.gateDensity;
+        const note = quantizePitch(step.pitch);
+
+        if (gateOn && ctx && audio) {
+          lastNoteFreq = note.freq;
+          const fmRatio = getRatioVal(getEffectiveParam("fmRatio"));
+          const fmIndex = getEffectiveParam("fmIndex");
+
+          audio.carrier.frequency.setTargetAtTime(lastNoteFreq, time, 0.004);
+          audio.modOsc.frequency.setTargetAtTime(lastNoteFreq * fmRatio, time, 0.004);
+          audio.fmGain.gain.setTargetAtTime(lastNoteFreq * Math.pow(fmIndex, 1.5) * 9.5, time, 0.004);
+          audio.ringOsc.frequency.setTargetAtTime(lastNoteFreq * 0.502, time, 0.004);
+
+          const A = getAttackSec(getEffectiveParam("attack"));
+          const D = getDecaySec(getEffectiveParam("decay"));
+          const S = Math.max(0.001, getEffectiveParam("sustain") * 0.85);
+          const gateLen = stepDur * 0.68;
+
+          const vca = audio.vca.gain;
+          vca.cancelScheduledValues(time);
+          vca.setValueAtTime(Math.max(0.0001, vca.value), time);
+          vca.linearRampToValueAtTime(1.0, time + Math.min(A, gateLen * 0.8));
+
+          const decayStart = time + Math.min(A, gateLen * 0.8);
+          vca.setTargetAtTime(S, decayStart, D * 0.35);
+
+          const releaseStart = time + Math.max(gateLen, A * 0.5);
+          vca.setTargetAtTime(0.0001, releaseStart, 0.025 + D * 0.18);
+          activeNoteEnd = releaseStart;
+        }
+
+        // Schedule UI playhead update synchronized closely to audio time
+        const delayMs = Math.max(0, (time - ctx.currentTime) * 1000);
+        setTimeout(() => {
+          if (!state.running) return;
+          updateMatrixPlayhead(stepIndex);
+          if (gateOn) {
+            document.getElementById("noteReadout").textContent = note.label;
+          }
+        }, delayMs);
+      }
+
+      function schedulerTick() {
+        if (!state.running || !ctx) return;
+        const lookahead = 0.09; // 90ms
+        while (nextNoteTime < ctx.currentTime + lookahead) {
+          scheduleStep(state.currentStep, nextNoteTime);
+          const stepDur = 60 / state.tempo / 4;
+          nextNoteTime += stepDur;
+          state.currentStep = (state.currentStep + 1) % 64;
+        }
+      }
+
+      function toggleRun() {
+        if (!ctx) initAudio();
+        if (ctx.state === "suspended") ctx.resume();
+
+        state.running = !state.running;
+        const btn = document.getElementById("playBtn");
+        const label = document.getElementById("playLabel");
+
+        if (state.running) {
+          btn.classList.add("running");
+          label.textContent = "RUN";
+          state.currentStep = 0;
+          nextNoteTime = ctx.currentTime + 0.04;
+          schedulerTimer = setInterval(schedulerTick, 22);
+        } else {
+          btn.classList.remove("running");
+          label.textContent = "START";
+          clearInterval(schedulerTimer);
+          if (audio) {
+            audio.vca.gain.cancelScheduledValues(ctx.currentTime);
+            audio.vca.gain.setTargetAtTime(0.0001, ctx.currentTime, 0.03);
+          }
+          clearMatrixPlayhead();
+          document.getElementById("noteReadout").textContent = "—";
+        }
+      }
+
+      /* =========================================================
+         4. MODULATION ENGINE (60FPS LFOs)
+      ========================================================= */
+      let lastFrameTime = performance.now();
+
+      function evalWave(wave, phase, mod) {
+        const p = phase % 1;
+        switch (wave) {
+          case "SIN": return Math.sin(p * Math.PI * 2);
+          case "TRI": return p < 0.25 ? p * 4 : p < 0.75 ? 2 - p * 4 : p * 4 - 4;
+          case "SAW": return 1 - 2 * p;
+          case "SQR": return p < 0.5 ? 1 : -1;
+          case "S&H": {
+            const cycle = Math.floor(phase);
+            if (cycle !== mod.lastCycle) {
+              mod.lastCycle = cycle;
+              mod.shVal = Math.random() * 2 - 1;
+            }
+            return mod.shVal;
+          }
+          default: return 0;
+        }
+      }
+
+      function animLoop(now) {
+        const dt = Math.min(0.1, (now - lastFrameTime) / 1000);
+        lastFrameTime = now;
+
+        // Clear mod offsets
+        for (const p of SYNTH_PARAMS) state.modOffsets[p.id] = 0;
+
+        // Advance all 4 LFOs synced to master tempo
+        state.mods.forEach((mod, i) => {
+          const beats = DIVISIONS[mod.divIndex].beats;
+          const hz = (state.tempo / 60) / beats;
+          mod.phase += dt * hz;
+
+          const lfoVal = evalWave(mod.wave, mod.phase, mod); // -1..+1
+          const led = document.getElementById(`mod-led-${i}`);
+          if (led) {
+            const active = mod.target !== "none" && Math.abs(mod.amount) > 0.01;
+            led.style.opacity = active ? (0.15 + (lfoVal * 0.5 + 0.5) * 0.85).toFixed(2) : "0.1";
+          }
+
+          if (mod.target !== "none" && Math.abs(mod.amount) > 0.005) {
+            state.modOffsets[mod.target] = (state.modOffsets[mod.target] || 0) + lfoVal * mod.amount * 0.65;
+          }
+        });
+
+        // Update Synth live + UI mod ticks
+        if (ctx && audio && state.running) {
+          applySynthParams(ctx.currentTime);
+        }
+
+        SYNTH_PARAMS.forEach(p => {
+          const dot = document.getElementById(`mod-dot-${p.id}`);
+          if (!dot) return;
+          const offset = state.modOffsets[p.id] || 0;
+          if (Math.abs(offset) > 0.005) {
+            const eff = Math.max(0, Math.min(1, p.val + offset));
+            dot.style.left = `${eff * 100}%`;
+            dot.style.opacity = "0.75";
+          } else {
+            dot.style.opacity = "0";
+          }
+        });
+
+        requestAnimationFrame(animLoop);
+      }
+
+      /* =========================================================
+         5. UI RENDERING & POINTER SLIDERS
+      ========================================================= */
+      function buildMatrix() {
+        const matrix = document.getElementById("matrix");
+        matrix.innerHTML = "";
+        for (let bar = 0; bar < 4; bar++) {
+          const row = document.createElement("div");
+          row.className = "bar-row";
+
+          const lbl = document.createElement("span");
+          lbl.className = "bar-label";
+          lbl.textContent = `0${bar + 1}`;
+          row.appendChild(lbl);
+
+          const stepsRow = document.createElement("div");
+          stepsRow.className = "steps-row";
+
+          for (let s = 0; s < 16; s++) {
+            const idx = bar * 16 + s;
+            const cell = document.createElement("div");
+            cell.className = "step-cell";
+            cell.dataset.step = idx;
+
+            const barEl = document.createElement("div");
+            barEl.className = "step-bar";
+            cell.appendChild(barEl);
+
+            cell.addEventListener("click", () => {
+              const st = state.steps[idx];
+              // Toggle gate manually on tap
+              st.gateVal = st.gateVal < state.gateDensity ? 0.99 : 0.01;
+              renderMatrix();
+            });
+
+            stepsRow.appendChild(cell);
+          }
+
+          row.appendChild(stepsRow);
+          matrix.appendChild(row);
+        }
+        renderMatrix();
+      }
+
+      function renderMatrix() {
+        const cells = document.querySelectorAll(".step-cell");
+        cells.forEach(cell => {
+          const idx = Number(cell.dataset.step);
+          const st = state.steps[idx];
+          const barEl = cell.firstElementChild;
+          const gateOn = st.gateVal < state.gateDensity;
+          cell.classList.toggle("muted", !gateOn);
+          barEl.style.height = `${Math.max(4, Math.round(st.pitch * 26))}px`;
+        });
+      }
+
+      function updateMatrixPlayhead(activeIdx) {
+        renderMatrix();
+        const prev = document.querySelector(".step-cell.active");
+        if (prev) prev.classList.remove("active");
+        const cur = document.querySelector(`.step-cell[data-step="${activeIdx}"]`);
+        if (cur) cur.classList.add("active");
+      }
+
+      function clearMatrixPlayhead() {
+        const prev = document.querySelector(".step-cell.active");
+        if (prev) prev.classList.remove("active");
+      }
+
+      function buildScaleSelect() {
+        const sel = document.getElementById("scaleSelect");
+        SCALES.forEach((sc, i) => {
+          const opt = document.createElement("option");
+          opt.value = i;
+          opt.textContent = sc.name;
+          sel.appendChild(opt);
+        });
+        sel.value = state.scaleIndex;
+        sel.addEventListener("change", () => {
+          state.scaleIndex = Number(sel.value);
+        });
+      }
+
+      function buildSynthSliders() {
+        const container = document.getElementById("synthSliders");
+        container.innerHTML = "";
+        SYNTH_PARAMS.forEach(p => {
+          const block = document.createElement("div");
+          block.className = "slider-block";
+          block.innerHTML = `
+            <div class="slider-header">
+              <span class="label-txt">${p.label}</span>
+              <span class="slider-val" id="val-${p.id}">${p.fmt(p.val)}</span>
+            </div>
+            <div class="slider-track" data-slider="syn-${p.id}">
+              <div class="slider-rail">
+                <div class="slider-fill" style="width:${p.val * 100}%"></div>
+                <div class="slider-mod-dot" id="mod-dot-${p.id}"></div>
+                <div class="slider-thumb" style="left:${p.val * 100}%"></div>
+              </div>
+            </div>
+          `;
+          container.appendChild(block);
+        });
+      }
+
+      function buildModulators() {
+        const list = document.getElementById("modsList");
+        list.innerHTML = "";
+
+        state.mods.forEach((mod, i) => {
+          const card = document.createElement("div");
+          card.className = "mod-card";
+
+          const waveBtns = WAVEFORMS.map(w =>
+            `<button class="wave-btn ${mod.wave === w ? "active" : ""}" data-mod-wave="${i}:${w}">${w}</button>`
+          ).join("");
+
+          const divOpts = DIVISIONS.map((d, di) =>
+            `<option value="${di}" ${mod.divIndex === di ? "selected" : ""}>${d.label}</option>`
+          ).join("");
+
+          const targetOpts = `<option value="none">NONE</option>` + SYNTH_PARAMS.map(p =>
+            `<option value="${p.id}" ${mod.target === p.id ? "selected" : ""}>${p.label.toUpperCase()}</option>`
+          ).join("");
+
+          const normAmt = (mod.amount + 1) / 2;
+
+          card.innerHTML = `
+            <div class="mod-top">
+              <div class="mod-id">
+                <span class="mod-led" id="mod-led-${i}"></span>
+                <span>M0${i + 1}</span>
+              </div>
+              <div class="wave-group">${waveBtns}</div>
+            </div>
+            <div class="mod-selects">
+              <div class="mod-select-wrap">
+                <span>DIV</span>
+                <select class="minimal-select" data-mod-div="${i}">${divOpts}</select>
+              </div>
+              <div class="mod-select-wrap">
+                <span>TO</span>
+                <select class="minimal-select" data-mod-target="${i}">${targetOpts}</select>
+              </div>
+            </div>
+            <div class="slider-block">
+              <div class="slider-header">
+                <span class="label-txt" style="font-size:9px;color:var(--muted)">Amount</span>
+                <span class="slider-val" id="val-mod-${i}">${Math.round(mod.amount * 100)}%</span>
+              </div>
+              <div class="slider-track" data-slider="mod-${i}" data-bipolar="1">
+                <div class="slider-rail">
+                  <div class="slider-center-mark"></div>
+                  <div class="slider-fill" style="left:50%;width:0%"></div>
+                  <div class="slider-thumb" style="left:${normAmt * 100}%"></div>
+                </div>
+              </div>
+            </div>
+          `;
+          list.appendChild(card);
+        });
+
+        // Waveform buttons
+        list.querySelectorAll("[data-mod-wave]").forEach(btn => {
+          btn.addEventListener("click", () => {
+            const [idx, wave] = btn.dataset.modWave.split(":");
+            state.mods[Number(idx)].wave = wave;
+            btn.parentElement.querySelectorAll(".wave-btn").forEach(b => b.classList.remove("active"));
+            btn.classList.add("active");
+          });
+        });
+
+        // Division selects
+        list.querySelectorAll("[data-mod-div]").forEach(sel => {
+          sel.addEventListener("change", () => {
+            state.mods[Number(sel.dataset.modDiv)].divIndex = Number(sel.value);
+          });
+        });
+
+        // Target selects
+        list.querySelectorAll("[data-mod-target]").forEach(sel => {
+          sel.addEventListener("change", () => {
+            state.mods[Number(sel.dataset.modTarget)].target = sel.value;
+          });
+        });
+      }
+
+      /* =========================================================
+         6. UNIFIED POINTER SLIDER HANDLER
+      ========================================================= */
+      function setSliderVisual(track, norm) {
+        const rail = track.querySelector(".slider-rail");
+        const fill = rail.querySelector(".slider-fill");
+        const thumb = rail.querySelector(".slider-thumb");
+        const isBipolar = track.dataset.bipolar === "1";
+
+        thumb.style.left = `${norm * 100}%`;
+        if (isBipolar) {
+          const pct = (norm - 0.5) * 100;
+          fill.style.left = pct >= 0 ? "50%" : `${50 + pct}%`;
+          fill.style.width = `${Math.abs(pct)}%`;
+        } else {
+          fill.style.left = "0%";
+          fill.style.width = `${norm * 100}%`;
+        }
+      }
+
+      function updateSliderValue(id, norm) {
+        if (id === "tm-tempo") {
+          state.tempo = Math.round(40 + norm * 180);
+          document.getElementById("val-tempo").textContent = `${state.tempo} BPM`;
+        } else if (id === "tm-drift") {
+          state.drift = norm;
+          document.getElementById("val-drift").textContent = `${Math.round(norm * 100)}%`;
+        } else if (id === "tm-gate") {
+          state.gateDensity = norm;
+          document.getElementById("val-gate").textContent = `${Math.round(norm * 100)}%`;
+          renderMatrix();
+        } else if (id.startsWith("syn-")) {
+          const pid = id.slice(4);
+          const p = SYNTH_PARAMS.find(s => s.id === pid);
+          if (p) {
+            p.val = norm;
+            document.getElementById(`val-${p.id}`).textContent = p.fmt(norm);
+            applySynthParams();
+          }
+        } else if (id.startsWith("mod-")) {
+          const idx = Number(id.slice(4));
+          const amt = norm * 2 - 1;
+          state.mods[idx].amount = Math.abs(amt) < 0.03 ? 0 : amt; // tiny center detent
+          document.getElementById(`val-mod-${idx}`).textContent =
+            `${state.mods[idx].amount > 0 ? "+" : ""}${Math.round(state.mods[idx].amount * 100)}%`;
+        }
+      }
+
+      function attachSliders() {
+        document.querySelectorAll(".slider-track").forEach(track => {
+          const id = track.dataset.slider;
+
+          // Initialize positions
+          if (id === "tm-tempo") setSliderVisual(track, (state.tempo - 40) / 180);
+          if (id === "tm-drift") setSliderVisual(track, state.drift);
+          if (id === "tm-gate")  setSliderVisual(track, state.gateDensity);
+
+          const handleMove = (clientX) => {
+            const rect = track.getBoundingClientRect();
+            const norm = Math.max(0, Math.min(1, (clientX - rect.left) / rect.width));
+            setSliderVisual(track, norm);
+            updateSliderValue(id, norm);
+          };
+
+          track.addEventListener("pointerdown", e => {
+            e.stopPropagation();
+            track.setPointerCapture(e.pointerId);
+            handleMove(e.clientX);
+          });
+
+          track.addEventListener("pointermove", e => {
+            if (!track.hasPointerCapture(e.pointerId)) return;
+            e.stopPropagation();
+            handleMove(e.clientX);
+          });
+        });
+      }
+
+      /* =========================================================
+         7. PAGE SWIPE NAVIGATION (LEFT / RIGHT)
+      ========================================================= */
+      const pagesEl = document.getElementById("pages");
+      const navTabs = document.querySelectorAll(".nav-tab");
+
+      function goToPage(index) {
+        state.page = Math.max(0, Math.min(2, index));
+        pagesEl.classList.remove("dragging");
+        pagesEl.style.transform = `translate3d(-${state.page * 33.3333}%, 0, 0)`;
+        navTabs.forEach((t, i) => t.classList.toggle("active", i === state.page));
+      }
+
+      navTabs.forEach(tab => {
+        tab.addEventListener("click", () => goToPage(Number(tab.dataset.page)));
+      });
+
+      let swipeStartX = 0;
+      let swipeStartY = 0;
+      let swiping = false;
+      let swipeLocked = false;
+
+      const viewport = document.getElementById("viewport");
+      viewport.addEventListener("touchstart", e => {
+        if (e.target.closest(".slider-track, select, button, .step-cell")) {
+          swiping = false;
+          return;
+        }
+        swipeStartX = e.touches[0].clientX;
+        swipeStartY = e.touches[0].clientY;
+        swiping = true;
+        swipeLocked = false;
+      }, { passive: true });
+
+      viewport.addEventListener("touchmove", e => {
+        if (!swiping) return;
+        const dx = e.touches[0].clientX - swipeStartX;
+        const dy = e.touches[0].clientY - swipeStartY;
+
+        if (!swipeLocked) {
+          if (Math.abs(dx) > 10 && Math.abs(dx) > Math.abs(dy) * 1.2) {
+            swipeLocked = true;
+            pagesEl.classList.add("dragging");
+          } else if (Math.abs(dy) > 12) {
+            swiping = false;
+            return;
+          }
+        }
+
+        if (swipeLocked) {
+          const basePx = -state.page * window.innerWidth;
+          const damp = (state.page === 0 && dx > 0) || (state.page === 2 && dx < 0) ? 0.25 : 1;
+          pagesEl.style.transform = `translate3d(${basePx + dx * damp}px, 0, 0)`;
+        }
+      }, { passive: true });
+
+      viewport.addEventListener("touchend", e => {
+        if (!swiping || !swipeLocked) {
+          swiping = false;
+          return;
+        }
+        const dx = e.changedTouches[0].clientX - swipeStartX;
+        const threshold = window.innerWidth * 0.18;
+        if (dx < -threshold && state.page < 2) state.page++;
+        else if (dx > threshold && state.page > 0) state.page--;
+        goToPage(state.page);
+        swiping = false;
+        swipeLocked = false;
+      });
+
+      /* =========================================================
+         8. BUTTON ACTIONS & INIT
+      ========================================================= */
+      document.getElementById("playBtn").addEventListener("click", toggleRun);
+
+      document.getElementById("reseedBtn").addEventListener("click", () => {
+        initSteps();
+        renderMatrix();
+      });
+
+      document.getElementById("randomizeBtn").addEventListener("click", () => {
+        SYNTH_PARAMS.forEach(p => {
+          // Musical randomization ranges so extreme attack/sustain stay usable
+          let v = Math.random();
+          if (p.id === "attack") v = Math.pow(Math.random(), 2.2) * 0.65;
+          if (p.id === "cutoff") v = 0.22 + Math.random() * 0.78;
+          if (p.id === "resonance") v = Math.random() * 0.85;
+          p.val = v;
+
+          const track = document.querySelector(`[data-slider="syn-${p.id}"]`);
+          if (track) setSliderVisual(track, v);
+          document.getElementById(`val-${p.id}`).textContent = p.fmt(v);
+        });
+        applySynthParams();
+      });
+
+      // Boot UI
+      buildMatrix();
+      buildScaleSelect();
+      buildSynthSliders();
+      buildModulators();
+      attachSliders();
+      requestAnimationFrame(animLoop);
+    })();
+  </script>
+</body>
+</html>
