@@ -104,6 +104,30 @@
       flex-shrink: 0;
     }
 
+    .layer-pill {
+      display: none;
+      align-items: center;
+      gap: 4px;
+      border: 1px solid var(--line-strong);
+      background: var(--bg);
+      color: var(--muted);
+      font-family: var(--font-mono);
+      font-size: 9px;
+      letter-spacing: 0.11em;
+      padding: 5px 8px;
+      cursor: pointer;
+    }
+
+    .layer-pill.loaded {
+      display: flex;
+    }
+
+    .layer-pill.active {
+      border-color: var(--fg);
+      background: var(--fg);
+      color: var(--bg);
+    }
+
     .rec-pill {
       display: none;
       align-items: center;
@@ -365,6 +389,36 @@
       display: flex;
       justify-content: space-between;
       align-items: baseline;
+      gap: 8px;
+    }
+
+    .tempo-right {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .rate-group {
+      display: flex;
+      gap: 3px;
+    }
+
+    .rate-btn {
+      background: none;
+      border: 1px solid var(--line-strong);
+      color: var(--muted);
+      font-family: var(--font-mono);
+      font-size: 8.5px;
+      letter-spacing: 0.08em;
+      padding: 2px 5px;
+      cursor: pointer;
+    }
+
+    .rate-btn.active {
+      border-color: var(--fg);
+      color: var(--fg);
+      background: var(--fg);
+      color: var(--bg);
     }
 
     .slider-val {
@@ -712,6 +766,10 @@
       gap: 8px;
     }
 
+    .rec-main-btn.armed {
+      border-style: dashed;
+    }
+
     .rec-main-btn.recording {
       background: var(--fg);
       color: var(--bg);
@@ -740,6 +798,18 @@
     .rec-preview.visible {
       display: block;
     }
+
+    .layer-box {
+      border-top: 1px solid var(--line);
+      padding-top: 10px;
+      display: none;
+      flex-direction: column;
+      gap: 8px;
+    }
+
+    .layer-box.visible {
+      display: flex;
+    }
   </style>
 </head>
 <body>
@@ -752,6 +822,7 @@
         <button class="nav-tab" data-page="3">04 UTIL</button>
       </nav>
       <div class="top-actions">
+        <button class="layer-pill" id="layerPill" title="Toggle Overdub Layer">LAYER</button>
         <button class="rec-pill" id="recPill" title="Return to Recorder">
           <span class="rec-pill-dot"></span>
           <span id="recPillTime">00:00</span>
@@ -785,7 +856,14 @@
             <div class="slider-block" data-tm="tempo">
               <div class="slider-header">
                 <span class="label-txt">Tempo</span>
-                <span class="slider-val" id="val-tempo">118 BPM</span>
+                <div class="tempo-right">
+                  <div class="rate-group" id="tmRateGroup">
+                    <button class="rate-btn" data-tm-rate="0.5">1/2</button>
+                    <button class="rate-btn active" data-tm-rate="1">1X</button>
+                    <button class="rate-btn" data-tm-rate="2">2X</button>
+                  </div>
+                  <span class="slider-val" id="val-tempo">118 BPM</span>
+                </div>
               </div>
               <div class="slider-track" data-slider="tm-tempo">
                 <div class="slider-rail">
@@ -862,7 +940,7 @@
           <div class="mods-list" id="modsList"></div>
         </section>
 
-        <!-- PAGE 4: UTILITY (PRESETS + MP4 RECORDER) -->
+        <!-- PAGE 4: UTILITY (PRESETS + OVERDUB LAYER + MP4 RECORDER) -->
         <section class="page scroll-flow" data-page-index="3">
           <div class="util-stack">
             <div>
@@ -895,8 +973,32 @@
               <div class="rec-export-row" id="recExportRow">
                 <span class="slider-val" id="recMeta">—</span>
                 <div class="preset-actions">
+                  <button class="micro-btn" id="recToLayerBtn">TO LAYER</button>
                   <button class="micro-btn" id="recSaveBtn">SAVE</button>
                   <button class="micro-btn" id="recShareBtn">SHARE</button>
+                </div>
+              </div>
+
+              <div class="layer-box" id="layerBox">
+                <div class="section-head" style="margin-bottom:0;">
+                  <span class="title">Synced Overdub Layer</span>
+                  <div class="preset-actions">
+                    <span class="slider-val" id="layerMeta" style="align-self:center;margin-right:4px;">—</span>
+                    <button class="micro-btn active" id="layerToggleBtn">ON</button>
+                    <button class="micro-btn" id="layerClearBtn">CLR</button>
+                  </div>
+                </div>
+                <div class="slider-block">
+                  <div class="slider-header">
+                    <span class="label-txt">Layer Level</span>
+                    <span class="slider-val" id="val-layer-gain">90%</span>
+                  </div>
+                  <div class="slider-track" data-slider="layer-gain">
+                    <div class="slider-rail">
+                      <div class="slider-fill" style="width:90%"></div>
+                      <div class="slider-thumb" style="left:90%"></div>
+                    </div>
+                  </div>
                 </div>
               </div>
             </div>
@@ -1094,10 +1196,13 @@
         running: false,
         engineId: "hybrid",
         tempo: 118,
+        tmRate: 1,
         drift: 0.12,
         gateDensity: 0.62,
         scaleIndex: 0,
         currentStep: 0,
+        masterStep: 0,
+        masterBarTotal: 0,
         steps: [],
         mods: [
           { wave: "SIN", divIndex: 3, target: "cutoff",      amount: 0.0, phase: 0, shVal: 0, lastCycle: -1 },
@@ -1106,6 +1211,15 @@
           { wave: "SAW", divIndex: 2, target: "none",        amount: 0.0, phase: 0, shVal: 0, lastCycle: -1 }
         ],
         modOffsets: {}
+      };
+
+      const layer = {
+        buffer: null,
+        bars: 4,
+        recBpm: 118,
+        enabled: false,
+        gain: 0.90,
+        activeSource: null
       };
 
       function initSteps() {
@@ -1134,7 +1248,7 @@
       }
 
       /* =========================================================
-         2. CLICK-FREE AUDIO ENGINE + 5 ENGINES
+         2. CLICK-FREE AUDIO ENGINE + 5 ENGINES + LAYER BUS
       ========================================================= */
       let ctx = null;
       let master = null;
@@ -1150,6 +1264,16 @@
       let micSampleProgress = 0;
 
       let ringsVoices = [];
+
+      // Sample-locked PCM capture nodes & buffers
+      let recSyncGate = null;
+      let pcmCapture = {
+        active: false,
+        chunksL: [],
+        chunksR: [],
+        chunksSync: []
+      };
+      let lastCapturedPcm = null; // { buffer, bars, bpm }
 
       function recordFreqChange(freq, time) {
         lastNoteFreq = freq;
@@ -1195,7 +1319,6 @@
         return curve;
       }
 
-      // C1-continuous soft safety ceiling (domain u in [-1,1] represents x * 0.5; postGain 2.0 restores unity)
       function makeSafetyClipCurve(samples = 4096) {
         const curve = new Float32Array(samples);
         for (let i = 0; i < samples; i++) {
@@ -1337,6 +1460,10 @@
         peakLimiter.attack.value = 0.012;
         peakLimiter.release.value = 0.22;
 
+        // Backing Overdub Layer bus merges right before safety ceiling so prior takes aren't double-compressed
+        const layerBus = ctx.createGain();
+        layerBus.gain.value = layer.enabled ? layer.gain : 0.0001;
+
         const safetyPre = ctx.createGain();
         safetyPre.gain.value = 0.5;
         const safetyClipper = ctx.createWaveShaper();
@@ -1359,7 +1486,10 @@
         airSmooth.connect(glueComp);
         glueComp.connect(peakLimiter);
         spaceLevel.connect(peakLimiter);
+
         peakLimiter.connect(safetyPre);
+        layerBus.connect(safetyPre);
+
         safetyPre.connect(safetyClipper);
         safetyClipper.connect(safetyPost);
         safetyPost.connect(masterGain);
@@ -1367,7 +1497,34 @@
         masterGain.connect(ctx.destination);
         masterGain.connect(audioDest);
 
-        master = { engineBus, masterGain, analyser, audioDest, noiseBuf: makeNoiseBuffer(2.0) };
+        // Sample-accurate 3-channel PCM capture (L, R, SyncGate) tapped from safetyPost
+        recSyncGate = ctx.createConstantSource();
+        recSyncGate.offset.value = 0;
+        recSyncGate.start();
+
+        const recSplitter = ctx.createChannelSplitter(2);
+        const recMerger = ctx.createChannelMerger(3);
+        const recProc = ctx.createScriptProcessor(1024, 3, 1);
+        const recSilent = ctx.createGain();
+        recSilent.gain.value = 0;
+
+        safetyPost.connect(recSplitter);
+        recSplitter.connect(recMerger, 0, 0);
+        recSplitter.connect(recMerger, 1, 1);
+        recSyncGate.connect(recMerger, 0, 2);
+        recMerger.connect(recProc);
+        recProc.connect(recSilent);
+        recSilent.connect(ctx.destination);
+
+        recProc.onaudioprocess = (e) => {
+          if (!pcmCapture.active) return;
+          const inBuf = e.inputBuffer;
+          pcmCapture.chunksL.push(new Float32Array(inBuf.getChannelData(0)));
+          pcmCapture.chunksR.push(new Float32Array(inBuf.getChannelData(1)));
+          pcmCapture.chunksSync.push(new Float32Array(inBuf.getChannelData(2)));
+        };
+
+        master = { engineBus, layerBus, masterGain, analyser, audioDest, noiseBuf: makeNoiseBuffer(2.0) };
 
         buildHybridEngine(engineBus);
         buildBuchlaEngine(engineBus);
@@ -2298,7 +2455,95 @@
       }
 
       /* =========================================================
-         3. TURING MACHINE SCHEDULER
+         3. LAYER LOOP PLAYBACK & BAR-SYNCED SCHEDULER
+      ========================================================= */
+      function stopLayerPlayback(time) {
+        if (!ctx) return;
+        const t = time ?? ctx.currentTime;
+        if (layer.activeSource) {
+          try {
+            layer.activeSource.stop(t + 0.012);
+          } catch (e) {}
+          layer.activeSource = null;
+        }
+      }
+
+      function getLayerTempoMatch() {
+        // Original pitch whenever tempo matches 1x, 2x, or 0.5x of recorded BPM!
+        if (Math.abs(state.tempo - layer.recBpm) <= 0.5) {
+          return { rate: 1.0, masterBarPeriod: layer.bars };
+        }
+        if (Math.abs(state.tempo - layer.recBpm * 2) <= 1.0) {
+          return { rate: 1.0, masterBarPeriod: layer.bars * 2 };
+        }
+        if (Math.abs(state.tempo - layer.recBpm * 0.5) <= 1.0) {
+          return { rate: 1.0, masterBarPeriod: Math.max(1, Math.round(layer.bars * 0.5)) };
+        }
+        // Arbitrary tempo change: speed follows tempo cleanly
+        return { rate: state.tempo / layer.recBpm, masterBarPeriod: layer.bars };
+      }
+
+      function triggerLayerAtTime(time) {
+        if (!ctx || !master || !layer.buffer) return;
+        stopLayerPlayback(time);
+
+        const src = ctx.createBufferSource();
+        src.buffer = layer.buffer;
+        const match = getLayerTempoMatch();
+        src.playbackRate.setValueAtTime(match.rate, time);
+        src.connect(master.layerBus);
+        src.start(time);
+        layer.activeSource = src;
+        src.onended = () => {
+          if (layer.activeSource === src) layer.activeSource = null;
+        };
+      }
+
+      function syncLayerGain(time) {
+        if (!ctx || !master?.layerBus) return;
+        const t = time ?? ctx.currentTime;
+        const target = layer.enabled && layer.buffer ? Math.max(0.0001, layer.gain) : 0.0001;
+        smoothRetrigger(master.layerBus.gain, t);
+        master.layerBus.gain.setTargetAtTime(target, t, 0.015);
+      }
+
+      function toggleLayerEnabled() {
+        if (!layer.buffer) return;
+        layer.enabled = !layer.enabled;
+        syncLayerGain();
+        updateLayerUI();
+      }
+
+      function clearLayer() {
+        layer.enabled = false;
+        layer.buffer = null;
+        stopLayerPlayback();
+        syncLayerGain();
+        updateLayerUI();
+      }
+
+      function updateLayerUI() {
+        const pill = document.getElementById("layerPill");
+        const box = document.getElementById("layerBox");
+        const tog = document.getElementById("layerToggleBtn");
+        const meta = document.getElementById("layerMeta");
+
+        if (layer.buffer) {
+          pill.classList.add("loaded");
+          pill.classList.toggle("active", layer.enabled);
+          pill.textContent = layer.enabled ? "LAYER" : "L:MUTE";
+          box.classList.add("visible");
+          tog.classList.toggle("active", layer.enabled);
+          tog.textContent = layer.enabled ? "ON" : "MUTE";
+          meta.textContent = `${layer.bars}B · ${layer.recBpm} BPM`;
+        } else {
+          pill.classList.remove("loaded", "active");
+          box.classList.remove("visible");
+        }
+      }
+
+      /* =========================================================
+         4. TURING MACHINE SCHEDULER (DUAL MASTER-BAR + TM-RATE CLOCK)
       ========================================================= */
       const NOTE_NAMES = ["C", "C#", "D", "D#", "E", "F", "F#", "G", "G#", "A", "A#", "B"];
 
@@ -2315,12 +2560,59 @@
         return { freq, label };
       }
 
-      let nextNoteTime = 0;
+      let masterNextTime = 0;
+      let tmNextTime = 0;
+      let pendingRateSync = false;
       let schedulerTimer = null;
 
-      function scheduleStep(stepIndex, time) {
+      function scheduleMasterGridStep(mStep, time) {
+        // Trigger at the start of every master bar (step % 16 === 0)
+        if (mStep % 16 === 0) {
+          const isBarOne = (mStep === 0);
+
+          // 1) Check finishing 4-bar recording boundary FIRST (at completion of 4*N bars)
+          if (recPhase === "finishing" && isBarOne && recMasterBarsRecorded > 0 && recMasterBarsRecorded % 4 === 0) {
+            finalizeSyncedRecordingAt(time, recMasterBarsRecorded);
+          }
+
+          // 2) Check armed recording punch-in on Bar 01
+          if (recPhase === "armed" && isBarOne) {
+            beginSyncedRecordingAt(time);
+          }
+
+          // 3) Count completed master bars during active recording
+          if (recPhase === "recording" || recPhase === "finishing") {
+            recMasterBarsRecorded++;
+            const delayMs = Math.max(0, (time - ctx.currentTime) * 1000);
+            const barNum = recMasterBarsRecorded;
+            setTimeout(() => {
+              if (recPhase === "recording" || recPhase === "finishing") {
+                recUiBar = barNum;
+              }
+            }, delayMs);
+          }
+
+          // 4) Trigger Layer loop cleanly on its bar boundary (never misses Bar 01!)
+          if (layer.buffer) {
+            const match = getLayerTempoMatch();
+            if (state.masterBarTotal % match.masterBarPeriod === 0) {
+              triggerLayerAtTime(time);
+            }
+          }
+
+          state.masterBarTotal++;
+        }
+
+        // Sync TM rate change cleanly on quarter-note boundaries
+        if (pendingRateSync && mStep % 4 === 0) {
+          tmNextTime = time;
+          pendingRateSync = false;
+        }
+      }
+
+      function scheduleTmStep(stepIndex, time) {
         const step = state.steps[stepIndex];
-        const stepDur = 60 / state.tempo / 4;
+        const stepDur = (60 / state.tempo / 4) / state.tmRate;
 
         if (state.drift > 0.001 && Math.random() < state.drift) {
           if (state.drift > 0.85) {
@@ -2354,11 +2646,20 @@
       function schedulerTick() {
         if (!state.running || !ctx) return;
         const lookahead = 0.09;
-        while (nextNoteTime < ctx.currentTime + lookahead) {
-          scheduleStep(state.currentStep, nextNoteTime);
-          const stepDur = 60 / state.tempo / 4;
-          nextNoteTime += stepDur;
-          state.currentStep = (state.currentStep + 1) % 64;
+        const masterStepDur = 60 / state.tempo / 4;
+
+        // Interleave master bar events and TM note events strictly in chronological order
+        while (masterNextTime < ctx.currentTime + lookahead || tmNextTime < ctx.currentTime + lookahead) {
+          if (masterNextTime <= tmNextTime) {
+            scheduleMasterGridStep(state.masterStep, masterNextTime);
+            masterNextTime += masterStepDur;
+            state.masterStep = (state.masterStep + 1) % 64;
+          } else {
+            scheduleTmStep(state.currentStep, tmNextTime);
+            const tmStepDur = masterStepDur / state.tmRate;
+            tmNextTime += tmStepDur;
+            state.currentStep = (state.currentStep + 1) % 64;
+          }
         }
         tickGranularGrains();
       }
@@ -2375,15 +2676,22 @@
           btn.classList.add("running");
           label.textContent = "RUN";
           state.currentStep = 0;
+          state.masterStep = 0;
+          state.masterBarTotal = 0;
+          pendingRateSync = false;
           freqTimeline = [{ time: ctx.currentTime, freq: lastNoteFreq }];
-          nextNoteTime = ctx.currentTime + 0.04;
-          nextGrainTime = ctx.currentTime + 0.04;
+          const startT = ctx.currentTime + 0.04;
+          masterNextTime = startT;
+          tmNextTime = startT;
+          nextGrainTime = startT;
+          syncLayerGain(ctx.currentTime);
           schedulerTimer = setInterval(schedulerTick, 20);
         } else {
           btn.classList.remove("running");
           label.textContent = "START";
           clearInterval(schedulerTimer);
           stopAllRingsVoices(ctx.currentTime);
+          stopLayerPlayback(ctx.currentTime);
           Object.values(engAudio).forEach(a => {
             if (a?.vca) {
               smoothRetrigger(a.vca.gain, ctx.currentTime);
@@ -2393,11 +2701,18 @@
           clearMatrixPlayhead();
           activeNoteLabel = "—";
           document.getElementById("noteReadout").textContent = "—";
+
+          // Cleanly resolve any active/armed recording when sequencer stops
+          if (recPhase === "armed") {
+            cancelArmedRecording();
+          } else if (recPhase === "recording" || recPhase === "finishing") {
+            finalizeSyncedRecordingAt(ctx.currentTime, Math.max(4, Math.ceil(recMasterBarsRecorded / 4) * 4));
+          }
         }
       }
 
       /* =========================================================
-         4. MODULATION ENGINE (60FPS LFOs + VISUALS)
+         5. MODULATION ENGINE (60FPS LFOs + VISUALS)
       ========================================================= */
       let lastFrameTime = performance.now();
       let lastGateMatrixDraw = 0;
@@ -2429,9 +2744,10 @@
         state.modOffsets = { gateDensity: 0 };
         eng.params.forEach(p => { state.modOffsets[p.id] = 0; });
 
+        const effBpm = state.tempo * state.tmRate;
         state.mods.forEach((mod, i) => {
           const beats = DIVISIONS[mod.divIndex].beats;
-          const hz = (state.tempo / 60) / beats;
+          const hz = (effBpm / 60) / beats;
           mod.phase += dt * hz;
 
           const lfoVal = evalWave(mod.wave, mod.phase, mod);
@@ -2485,7 +2801,7 @@
           drawGranularCanvas(now);
         }
 
-        if (isRecording || state.page === 3) {
+        if (recPhase !== "idle" || state.page === 3) {
           drawRecCanvas(now);
         }
 
@@ -2493,7 +2809,7 @@
       }
 
       /* =========================================================
-         5. GRANULAR WAVEFORM & RECORDER CANVAS RENDERING
+         6. GRANULAR WAVEFORM & RECORDER CANVAS RENDERING
       ========================================================= */
       function drawGranularCanvas(now) {
         const canvas = document.getElementById("granularWave");
@@ -2584,13 +2900,18 @@
         g.fillStyle = "#111111";
         g.font = '12px ui-monospace, "SF Mono", Menlo, monospace';
         const engName = getCurrentEngine().short;
-        g.fillText(`${engName}  ·  ${state.tempo} BPM  ·  ${activeNoteLabel}`, 14, 24);
+        const rateStr = state.tmRate === 1 ? "" : ` ${state.tmRate === 0.5 ? "1/2X" : "2X"}`;
+        const layerStr = layer.buffer && layer.enabled ? "  ·  +LAYER" : "";
+        g.fillText(`${engName}${rateStr}  ·  ${state.tempo} BPM  ·  ${activeNoteLabel}${layerStr}`, 14, 24);
 
-        if (isRecording) {
+        if (recPhase === "armed") {
+          g.fillText("◌ ARMED · B01", w - 118, 24);
+        } else if (recPhase === "recording" || recPhase === "finishing") {
           const sec = Math.floor((now - recStartTime) / 1000);
           const mm = String(Math.floor(sec / 60)).padStart(2, "0");
           const ss = String(sec % 60).padStart(2, "0");
-          g.fillText(`● REC ${mm}:${ss}`, w - 98, 24);
+          const bTag = state.running ? `B${String(Math.max(1, recUiBar)).padStart(2, "0")} ` : "";
+          g.fillText(`● ${bTag}${mm}:${ss}`, w - 120, 24);
         } else {
           g.fillStyle = "#999999";
           g.fillText("STANDBY", w - 70, 24);
@@ -2606,7 +2927,7 @@
       }
 
       /* =========================================================
-         6. PRESETS (5 SLOTS) & MP4 RECORDER
+         7. PRESETS (5 SLOTS) & BAR-SYNCED OVERDUB MP4 RECORDER
       ========================================================= */
       const PRESET_KEY = "minimal_01_04_presets_v2";
 
@@ -2644,6 +2965,7 @@
           meta: `${getCurrentEngine().short} · ${state.tempo} BPM · ${hh}:${mm}`,
           engineId: state.engineId,
           tempo: state.tempo,
+          tmRate: state.tmRate,
           drift: state.drift,
           gateDensity: state.gateDensity,
           scaleIndex: state.scaleIndex,
@@ -2665,6 +2987,7 @@
 
         state.engineId = ENGINES[p.engineId] ? p.engineId : "hybrid";
         state.tempo = p.tempo ?? 118;
+        state.tmRate = p.tmRate ?? 1;
         state.drift = p.drift ?? 0.12;
         state.gateDensity = p.gateDensity ?? 0.62;
         state.scaleIndex = p.scaleIndex ?? 0;
@@ -2700,6 +3023,7 @@
         setSliderVisual(document.querySelector('[data-slider="tm-tempo"]'), (state.tempo - 40) / 180);
         setSliderVisual(document.querySelector('[data-slider="tm-drift"]'), state.drift);
         setSliderVisual(document.querySelector('[data-slider="tm-gate"]'), state.gateDensity);
+        updateTmRateButtons();
 
         renderMatrix();
         buildSynthUI();
@@ -2750,12 +3074,18 @@
         );
       }
 
-      /* --- MP4 LIVE RECORDER --- */
+      /* --- MP4 + SAMPLE-LOCKED PCM RECORDER --- */
       let mediaRecorder = null;
       let recChunks = [];
-      let isRecording = false;
+      let recPhase = "idle"; // "idle" | "armed" | "recording" | "finishing" | "finalizing"
       let recStartTime = 0;
       let recTimerInterval = null;
+      let recMasterBarsRecorded = 0;
+      let recUiBar = 0;
+      let recSessionBpm = 118;
+      let recPendingStartTimer = null;
+      let recSyncedStart = false;
+
       let recordedBlob = null;
       let recordedUrl = null;
       let recordedExt = "mp4";
@@ -2779,28 +3109,7 @@
         return "";
       }
 
-      function updateRecTimer() {
-        const sec = Math.floor((performance.now() - recStartTime) / 1000);
-        const mm = String(Math.floor(sec / 60)).padStart(2, "0");
-        const ss = String(sec % 60).padStart(2, "0");
-        document.getElementById("recPillTime").textContent = `${mm}:${ss}`;
-        document.getElementById("recBtnLabel").textContent = `STOP REC · ${mm}:${ss}`;
-      }
-
-      async function toggleRecording() {
-        if (isRecording) {
-          stopRecording();
-          return;
-        }
-
-        if (!ctx) initAudio();
-        if (ctx.state === "suspended") await ctx.resume();
-
-        if (typeof MediaRecorder === "undefined") {
-          document.getElementById("recStatus").textContent = "UNSUPPORTED";
-          return;
-        }
-
+      function createConfiguredMediaRecorder() {
         const mime = pickSupportedMime();
         const canvas = document.getElementById("recCanvas");
         drawRecCanvas(performance.now());
@@ -2815,18 +3124,19 @@
         }
 
         recChunks = [];
+        let mr;
         try {
-          mediaRecorder = mime ? new MediaRecorder(stream, { mimeType: mime, videoBitsPerSecond: 1800000 }) : new MediaRecorder(stream);
+          mr = mime ? new MediaRecorder(stream, { mimeType: mime, videoBitsPerSecond: 1800000 }) : new MediaRecorder(stream);
         } catch (e) {
-          mediaRecorder = new MediaRecorder(stream);
+          mr = new MediaRecorder(stream);
         }
 
-        mediaRecorder.ondataavailable = e => {
+        mr.ondataavailable = e => {
           if (e.data && e.data.size > 0) recChunks.push(e.data);
         };
 
-        mediaRecorder.onstop = () => {
-          const finalMime = mediaRecorder.mimeType || mime || "video/mp4";
+        mr.onstop = () => {
+          const finalMime = mr.mimeType || mime || "video/mp4";
           recordedMime = finalMime.split(";")[0] || "video/mp4";
           recordedExt = recordedMime.includes("webm") ? "webm" : "mp4";
           recordedBlob = new Blob(recChunks, { type: recordedMime });
@@ -2840,33 +3150,278 @@
 
           const sizeMb = (recordedBlob.size / (1024 * 1024)).toFixed(2);
           const durSec = Math.max(1, Math.round((performance.now() - recStartTime) / 1000));
-          document.getElementById("recMeta").textContent = `${recordedExt.toUpperCase()} · ${durSec}S · ${sizeMb} MB`;
+          const barsLabel = recSyncedStart && lastCapturedPcm ? `${lastCapturedPcm.bars}B · ` : "";
+          document.getElementById("recMeta").textContent = `${recordedExt.toUpperCase()} · ${barsLabel}${durSec}S · ${sizeMb} MB`;
           document.getElementById("recExportRow").classList.add("visible");
           document.getElementById("recStatus").textContent = `READY · ${recordedExt.toUpperCase()}`;
+          recPhase = "idle";
         };
 
-        mediaRecorder.start(250);
-        isRecording = true;
-        recStartTime = performance.now();
+        return mr;
+      }
 
-        document.getElementById("recBtn").classList.add("recording");
-        document.getElementById("recPill").classList.add("active");
-        document.getElementById("recStatus").textContent = "RECORDING";
+      function buildPcmAudioBuffer(barsCount, bpm) {
+        if (!ctx || pcmCapture.chunksL.length === 0) return null;
+
+        let totalLen = 0;
+        for (let i = 0; i < pcmCapture.chunksL.length; i++) {
+          totalLen += pcmCapture.chunksL[i].length;
+        }
+        const allL = new Float32Array(totalLen);
+        const allR = new Float32Array(totalLen);
+        const allSync = new Float32Array(totalLen);
+
+        let offset = 0;
+        for (let i = 0; i < pcmCapture.chunksL.length; i++) {
+          const len = pcmCapture.chunksL[i].length;
+          allL.set(pcmCapture.chunksL[i], offset);
+          allR.set(pcmCapture.chunksR[i], offset);
+          allSync.set(pcmCapture.chunksSync[i], offset);
+          offset += len;
+        }
+
+        let firstIdx = -1;
+        for (let i = 0; i < totalLen; i++) {
+          if (allSync[i] >= 0.5) {
+            firstIdx = i;
+            break;
+          }
+        }
+        if (firstIdx === -1) firstIdx = 0;
+
+        let lastIdx = totalLen;
+        for (let i = firstIdx; i < totalLen; i++) {
+          if (allSync[i] < 0.5) {
+            lastIdx = i;
+            break;
+          }
+        }
+
+        const expectedSamples = recSyncedStart && barsCount > 0
+          ? Math.round(barsCount * 16 * (60 / bpm) * ctx.sampleRate)
+          : Math.max(1, lastIdx - firstIdx);
+
+        const outLen = Math.max(128, Math.min(totalLen - firstIdx, expectedSamples));
+        const buf = ctx.createBuffer(2, outLen, ctx.sampleRate);
+        const outL = buf.getChannelData(0);
+        const outR = buf.getChannelData(1);
+
+        outL.set(allL.subarray(firstIdx, firstIdx + outLen));
+        outR.set(allR.subarray(firstIdx, firstIdx + outLen));
+
+        // 2ms fade-in and 3ms fade-out for zero-click seamless looping
+        const fadeIn = Math.min(outLen >> 2, Math.floor(ctx.sampleRate * 0.002));
+        const fadeOut = Math.min(outLen >> 2, Math.floor(ctx.sampleRate * 0.003));
+        for (let i = 0; i < fadeIn; i++) {
+          const g = i / fadeIn;
+          outL[i] *= g;
+          outR[i] *= g;
+        }
+        for (let i = 0; i < fadeOut; i++) {
+          const g = i / fadeOut;
+          outL[outLen - 1 - i] *= g;
+          outR[outLen - 1 - i] *= g;
+        }
+
+        return buf;
+      }
+
+      function updateRecTimer() {
+        if (recPhase === "armed") {
+          document.getElementById("recPillTime").textContent = "ARM B01";
+          document.getElementById("recBtnLabel").textContent = "ARMED · WAIT BAR 01 (CANCEL)";
+          return;
+        }
+        const sec = Math.floor((performance.now() - recStartTime) / 1000);
+        const mm = String(Math.floor(sec / 60)).padStart(2, "0");
+        const ss = String(sec % 60).padStart(2, "0");
+        const barPrefix = state.running ? `B${String(Math.max(1, recUiBar)).padStart(2, "0")} · ` : "";
+
+        if (recPhase === "finishing") {
+          const targetBar = Math.max(4, Math.ceil(Math.max(1, recUiBar) / 4) * 4);
+          document.getElementById("recPillTime").textContent = `END B${String(targetBar).padStart(2, "0")}`;
+          document.getElementById("recBtnLabel").textContent = `FINISHING BAR ${String(targetBar).padStart(2, "0")} · ${mm}:${ss}`;
+          document.getElementById("recStatus").textContent = `FINISHING 4-BAR`;
+        } else {
+          document.getElementById("recPillTime").textContent = `${barPrefix}${mm}:${ss}`;
+          document.getElementById("recBtnLabel").textContent = `STOP REC · ${barPrefix}${mm}:${ss}`;
+        }
+      }
+
+      function beginSyncedRecordingAt(audioTime) {
+        recPhase = "recording";
+        recSyncedStart = true;
+        recSessionBpm = state.tempo;
+        recMasterBarsRecorded = 0;
+        recUiBar = 1;
+        lastCapturedPcm = null;
+
+        pcmCapture.chunksL = [];
+        pcmCapture.chunksR = [];
+        pcmCapture.chunksSync = [];
+        pcmCapture.active = true;
+        recSyncGate.offset.setValueAtTime(1.0, audioTime);
+
+        const delayMs = Math.max(0, (audioTime - ctx.currentTime) * 1000);
+        clearTimeout(recPendingStartTimer);
+        recPendingStartTimer = setTimeout(() => {
+          if (recPhase !== "recording" && recPhase !== "finishing") return;
+          mediaRecorder = createConfiguredMediaRecorder();
+          mediaRecorder.start(250);
+          recStartTime = performance.now();
+
+          const btn = document.getElementById("recBtn");
+          btn.classList.remove("armed");
+          btn.classList.add("recording");
+          document.getElementById("recStatus").textContent = "RECORDING · 4-BAR LOCK";
+          updateRecTimer();
+          clearInterval(recTimerInterval);
+          recTimerInterval = setInterval(updateRecTimer, 200);
+        }, delayMs);
+      }
+
+      function finalizeSyncedRecordingAt(audioTime, barsCount) {
+        if (recPhase !== "recording" && recPhase !== "finishing") return;
+        recPhase = "finalizing";
+        recSyncGate.offset.setValueAtTime(0.0, audioTime);
+
+        const finalBars = Math.max(4, Math.ceil(Math.max(1, barsCount) / 4) * 4);
+        const delayMs = Math.max(55, (audioTime - ctx.currentTime) * 1000 + 60);
+
+        clearInterval(recTimerInterval);
+        document.getElementById("recBtn").classList.remove("recording", "armed");
+        document.getElementById("recBtnLabel").textContent = "FINALIZING...";
+        document.getElementById("recPill").classList.remove("active");
+        document.getElementById("recStatus").textContent = "FINALIZING";
+
+        setTimeout(() => {
+          pcmCapture.active = false;
+          const buf = buildPcmAudioBuffer(finalBars, recSessionBpm);
+          if (buf) {
+            lastCapturedPcm = { buffer: buf, bars: finalBars, bpm: recSessionBpm };
+          }
+          if (mediaRecorder && mediaRecorder.state !== "inactive") {
+            mediaRecorder.stop();
+          } else {
+            recPhase = "idle";
+          }
+          document.getElementById("recBtnLabel").textContent = "RECORD MP4";
+        }, delayMs);
+      }
+
+      function cancelArmedRecording() {
+        recPhase = "idle";
+        clearTimeout(recPendingStartTimer);
+        clearInterval(recTimerInterval);
+        document.getElementById("recBtn").classList.remove("armed", "recording");
+        document.getElementById("recBtnLabel").textContent = "RECORD MP4";
+        document.getElementById("recPill").classList.remove("active");
+        const sup = pickSupportedMime();
+        document.getElementById("recStatus").textContent = sup ? `READY · ${sup.includes("webm") ? "WEBM" : "MP4"}` : "NO RECORDER";
+      }
+
+      async function toggleRecording() {
+        if (!ctx) initAudio();
+        if (ctx.state === "suspended") await ctx.resume();
+
+        if (typeof MediaRecorder === "undefined") {
+          document.getElementById("recStatus").textContent = "UNSUPPORTED";
+          return;
+        }
+
+        if (recPhase === "armed") {
+          cancelArmedRecording();
+          return;
+        }
+
+        if (recPhase === "recording") {
+          if (state.running) {
+            // Wait to complete the current 4-bar cycle cleanly
+            recPhase = "finishing";
+            updateRecTimer();
+          } else {
+            stopFreeRecording();
+          }
+          return;
+        }
+
+        if (recPhase === "finishing" || recPhase === "finalizing") {
+          return;
+        }
+
+        // Start new recording session
         document.getElementById("recExportRow").classList.remove("visible");
         document.getElementById("recPreview").classList.remove("visible");
 
-        updateRecTimer();
-        recTimerInterval = setInterval(updateRecTimer, 250);
+        if (state.running) {
+          // Arm & wait for next Bar 01 / Step 01
+          recPhase = "armed";
+          document.getElementById("recBtn").classList.add("armed");
+          document.getElementById("recPill").classList.add("active");
+          document.getElementById("recStatus").textContent = "ARMED · WAIT BAR 01";
+          updateRecTimer();
+        } else {
+          // Sequencer stopped: immediate free recording
+          recPhase = "recording";
+          recSyncedStart = false;
+          recSessionBpm = state.tempo;
+          recMasterBarsRecorded = 0;
+          lastCapturedPcm = null;
+
+          pcmCapture.chunksL = [];
+          pcmCapture.chunksR = [];
+          pcmCapture.chunksSync = [];
+          pcmCapture.active = true;
+          recSyncGate.offset.setValueAtTime(1.0, ctx.currentTime);
+
+          mediaRecorder = createConfiguredMediaRecorder();
+          mediaRecorder.start(250);
+          recStartTime = performance.now();
+
+          document.getElementById("recBtn").classList.add("recording");
+          document.getElementById("recPill").classList.add("active");
+          document.getElementById("recStatus").textContent = "RECORDING";
+          updateRecTimer();
+          recTimerInterval = setInterval(updateRecTimer, 200);
+        }
       }
 
-      function stopRecording() {
-        if (!isRecording || !mediaRecorder) return;
-        isRecording = false;
+      function stopFreeRecording() {
+        if (recPhase !== "recording") return;
+        recPhase = "finalizing";
+        recSyncGate.offset.setValueAtTime(0.0, ctx.currentTime);
         clearInterval(recTimerInterval);
-        mediaRecorder.stop();
         document.getElementById("recBtn").classList.remove("recording");
         document.getElementById("recBtnLabel").textContent = "RECORD MP4";
         document.getElementById("recPill").classList.remove("active");
+
+        setTimeout(() => {
+          pcmCapture.active = false;
+          const buf = buildPcmAudioBuffer(0, recSessionBpm);
+          if (buf) {
+            const barSec = (4 * 60) / recSessionBpm;
+            const estBars = Math.max(4, Math.round((buf.duration / barSec) / 4) * 4);
+            lastCapturedPcm = { buffer: buf, bars: estBars, bpm: recSessionBpm };
+          }
+          if (mediaRecorder && mediaRecorder.state !== "inactive") {
+            mediaRecorder.stop();
+          } else {
+            recPhase = "idle";
+          }
+        }, 60);
+      }
+
+      function promoteRecordingToLayer() {
+        if (!lastCapturedPcm || !lastCapturedPcm.buffer) return;
+        layer.buffer = lastCapturedPcm.buffer;
+        layer.bars = lastCapturedPcm.bars;
+        layer.recBpm = lastCapturedPcm.bpm;
+        layer.enabled = true;
+        syncLayerGain();
+        updateLayerUI();
+
+        const st = document.getElementById("recStatus");
+        st.textContent = `LAYER · ${layer.bars} BARS`;
       }
 
       function getJamFilename() {
@@ -2902,7 +3457,7 @@
       }
 
       /* =========================================================
-         7. UI RENDERING (PAGES 1–4)
+         8. UI RENDERING (PAGES 1–4)
       ========================================================= */
       function buildMatrix() {
         const matrix = document.getElementById("matrix");
@@ -2968,6 +3523,12 @@
       function clearMatrixPlayhead() {
         const prev = document.querySelector(".step-cell.active");
         if (prev) prev.classList.remove("active");
+      }
+
+      function updateTmRateButtons() {
+        document.querySelectorAll("[data-tm-rate]").forEach(btn => {
+          btn.classList.toggle("active", Number(btn.dataset.tmRate) === state.tmRate);
+        });
       }
 
       function buildScaleSelect() {
@@ -3153,7 +3714,7 @@
       }
 
       /* =========================================================
-         8. UNIFIED POINTER SLIDER HANDLER (SCROLL-SAFE)
+         9. UNIFIED POINTER SLIDER HANDLER (SCROLL-SAFE)
       ========================================================= */
       function setSliderVisual(track, norm) {
         if (!track) return;
@@ -3184,6 +3745,10 @@
           state.gateDensity = norm;
           document.getElementById("val-gate").textContent = `${Math.round(norm * 100)}%`;
           renderMatrix();
+        } else if (id === "layer-gain") {
+          layer.gain = norm;
+          document.getElementById("val-layer-gain").textContent = `${Math.round(norm * 100)}%`;
+          syncLayerGain();
         } else if (id.startsWith("syn-")) {
           const pid = id.slice(4);
           const p = getCurrentEngine().params.find(s => s.id === pid);
@@ -3207,9 +3772,10 @@
           track.dataset.bound = "1";
           const id = track.dataset.slider;
 
-          if (id === "tm-tempo") setSliderVisual(track, (state.tempo - 40) / 180);
-          if (id === "tm-drift") setSliderVisual(track, state.drift);
-          if (id === "tm-gate")  setSliderVisual(track, state.gateDensity);
+          if (id === "tm-tempo")   setSliderVisual(track, (state.tempo - 40) / 180);
+          if (id === "tm-drift")   setSliderVisual(track, state.drift);
+          if (id === "tm-gate")    setSliderVisual(track, state.gateDensity);
+          if (id === "layer-gain") setSliderVisual(track, layer.gain);
 
           const handleMove = (clientX) => {
             const rect = track.getBoundingClientRect();
@@ -3235,7 +3801,7 @@
       }
 
       /* =========================================================
-         9. TOP-TAB PAGE NAVIGATION (NO SWIPE)
+         10. TOP-TAB PAGE NAVIGATION (NO SWIPE)
       ========================================================= */
       const pagesEl = document.getElementById("pages");
       const navTabs = document.querySelectorAll(".nav-tab");
@@ -3251,13 +3817,24 @@
       });
 
       /* =========================================================
-         10. BUTTON ACTIONS & BOOT
+         11. BUTTON ACTIONS & BOOT
       ========================================================= */
       document.getElementById("playBtn").addEventListener("click", toggleRun);
 
       document.getElementById("reseedBtn").addEventListener("click", () => {
         initSteps();
         renderMatrix();
+      });
+
+      document.querySelectorAll("[data-tm-rate]").forEach(btn => {
+        btn.addEventListener("click", () => {
+          const newRate = Number(btn.dataset.tmRate);
+          if (newRate !== state.tmRate) {
+            state.tmRate = newRate;
+            updateTmRateButtons();
+            if (state.running) pendingRateSync = true;
+          }
+        });
       });
 
       document.getElementById("randomizeBtn").addEventListener("click", () => {
@@ -3296,8 +3873,13 @@
 
       document.getElementById("recBtn").addEventListener("click", toggleRecording);
       document.getElementById("recPill").addEventListener("click", () => goToPage(3));
+      document.getElementById("recToLayerBtn").addEventListener("click", promoteRecordingToLayer);
       document.getElementById("recSaveBtn").addEventListener("click", saveRecordedVideo);
       document.getElementById("recShareBtn").addEventListener("click", shareRecordedVideo);
+
+      document.getElementById("layerPill").addEventListener("click", toggleLayerEnabled);
+      document.getElementById("layerToggleBtn").addEventListener("click", toggleLayerEnabled);
+      document.getElementById("layerClearBtn").addEventListener("click", clearLayer);
 
       const supMime = pickSupportedMime();
       document.getElementById("recStatus").textContent =
