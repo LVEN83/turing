@@ -266,12 +266,60 @@
       pointer-events: none;
     }
 
-    /* PAGE 1: TURING MACHINE */
+    /* MODE SWITCH */
+    .mode-switch {
+      display: flex;
+      border: 1px solid var(--line-strong);
+    }
+
+    .mode-btn {
+      background: none;
+      border: none;
+      color: var(--muted);
+      font-family: var(--font-mono);
+      font-size: 9px;
+      letter-spacing: 0.14em;
+      padding: 4px 8px;
+      cursor: pointer;
+      transition: background 0.15s ease, color 0.15s ease;
+    }
+
+    .mode-btn.active {
+      background: var(--fg);
+      color: var(--bg);
+    }
+
+    .arp-chord-bar {
+      display: none;
+      justify-content: space-between;
+      align-items: center;
+      border-bottom: 1px solid var(--line);
+      padding-bottom: 8px;
+      margin-top: -6px;
+      gap: 8px;
+    }
+
+    .arp-chord-bar.visible {
+      display: flex;
+    }
+
+    .arp-notes-readout {
+      font-family: var(--font-mono);
+      font-size: 9.5px;
+      letter-spacing: 0.08em;
+      color: var(--fg);
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    /* PAGE 1: MATRIX */
     .matrix {
       display: flex;
       flex-direction: column;
       gap: 10px;
-      margin: 4px 0 18px;
+      margin: 4px 0 14px;
+      flex-shrink: 0;
     }
 
     .bar-row {
@@ -319,6 +367,22 @@
       opacity: 0.18;
     }
 
+    .step-cell.tied .step-bar {
+      width: 4px;
+      opacity: 0.40;
+    }
+
+    .step-cell.tied::before {
+      content: "";
+      position: absolute;
+      bottom: 1px;
+      left: -2px;
+      width: 5px;
+      height: 1px;
+      background: var(--fg);
+      opacity: 0.45;
+    }
+
     .step-cell.active::after {
       content: "";
       position: absolute;
@@ -333,7 +397,18 @@
     .controls-stack {
       display: flex;
       flex-direction: column;
-      gap: 14px;
+      gap: 12px;
+      flex-shrink: 0;
+    }
+
+    .mode-panel {
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+    }
+
+    .mode-panel.hidden {
+      display: none;
     }
 
     .select-row {
@@ -385,6 +460,10 @@
       gap: 2px;
     }
 
+    .slider-block.hidden {
+      display: none;
+    }
+
     .slider-header {
       display: flex;
       justify-content: space-between;
@@ -416,7 +495,6 @@
 
     .rate-btn.active {
       border-color: var(--fg);
-      color: var(--fg);
       background: var(--fg);
       color: var(--bg);
     }
@@ -721,6 +799,7 @@
       display: flex;
       gap: 5px;
       flex-shrink: 0;
+      align-items: center;
     }
 
     .rec-box {
@@ -804,11 +883,18 @@
       padding-top: 10px;
       display: none;
       flex-direction: column;
-      gap: 8px;
+      gap: 10px;
     }
 
     .layer-box.visible {
       display: flex;
+    }
+
+    .layer-subhead {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 8px;
     }
   </style>
 </head>
@@ -816,7 +902,7 @@
   <div class="app">
     <header class="topbar">
       <nav class="nav-tabs">
-        <button class="nav-tab active" data-page="0">01 TURING</button>
+        <button class="nav-tab active" data-page="0" id="seqNavTab">01 TURING</button>
         <button class="nav-tab" data-page="1">02 SYNTH</button>
         <button class="nav-tab" data-page="2">03 MOD</button>
         <button class="nav-tab" data-page="3">04 UTIL</button>
@@ -837,14 +923,21 @@
     <main class="viewport" id="viewport">
       <div class="pages" id="pages">
 
-        <!-- PAGE 1: TURING MACHINE -->
-        <section class="page" data-page-index="0">
+        <!-- PAGE 1: TURING MACHINE / ARPEGGIATOR -->
+        <section class="page" data-page-index="0" id="seqPage">
           <div>
             <div class="section-head">
-              <span class="title">4-Bar Shift Register</span>
+              <div class="mode-switch" id="seqModeSwitch">
+                <button class="mode-btn active" data-seq-mode="turing">TURING</button>
+                <button class="mode-btn" data-seq-mode="arp">ARP</button>
+              </div>
               <button class="micro-btn" id="reseedBtn">RESEED</button>
             </div>
             <div class="matrix" id="matrix"></div>
+            <div class="arp-chord-bar" id="arpChordBar">
+              <span class="title" style="font-size:9px;">Chord Pool</span>
+              <span class="arp-notes-readout" id="arpNotesReadout">—</span>
+            </div>
           </div>
 
           <div class="controls-stack">
@@ -873,31 +966,44 @@
               </div>
             </div>
 
-            <div class="slider-block" data-tm="drift">
-              <div class="slider-header">
-                <span class="label-txt">Drift</span>
-                <span class="slider-val" id="val-drift">12%</span>
+            <!-- TURING CONTROLS -->
+            <div class="mode-panel" id="turingPanel">
+              <div class="slider-block" data-tm="drift">
+                <div class="slider-header">
+                  <span class="label-txt">Drift</span>
+                  <span class="slider-val" id="val-drift">12%</span>
+                </div>
+                <div class="slider-track" data-slider="tm-drift">
+                  <div class="slider-rail">
+                    <div class="slider-fill"></div>
+                    <div class="slider-thumb"></div>
+                  </div>
+                </div>
               </div>
-              <div class="slider-track" data-slider="tm-drift">
-                <div class="slider-rail">
-                  <div class="slider-fill"></div>
-                  <div class="slider-thumb"></div>
+
+              <div class="slider-block" data-tm="gate">
+                <div class="slider-header">
+                  <span class="label-txt">Gate Density</span>
+                  <span class="slider-val" id="val-gate">62%</span>
+                </div>
+                <div class="slider-track" data-slider="tm-gate">
+                  <div class="slider-rail">
+                    <div class="slider-fill"></div>
+                    <div class="slider-mod-dot" id="mod-dot-gateDensity"></div>
+                    <div class="slider-thumb"></div>
+                  </div>
                 </div>
               </div>
             </div>
 
-            <div class="slider-block" data-tm="gate">
-              <div class="slider-header">
-                <span class="label-txt">Gate Density</span>
-                <span class="slider-val" id="val-gate">62%</span>
+            <!-- ARPEGGIATOR CONTROLS -->
+            <div class="mode-panel hidden" id="arpPanel">
+              <div class="select-row">
+                <span class="label-txt">Pattern</span>
+                <select class="minimal-select" id="arpDirSelect"></select>
               </div>
-              <div class="slider-track" data-slider="tm-gate">
-                <div class="slider-rail">
-                  <div class="slider-fill"></div>
-                  <div class="slider-mod-dot" id="mod-dot-gateDensity"></div>
-                  <div class="slider-thumb"></div>
-                </div>
-              </div>
+              <div id="arpSliders" class="mode-panel"></div>
+              <button class="rand-btn" id="randomizeArpBtn">RANDOMIZE ALL</button>
             </div>
           </div>
         </section>
@@ -981,13 +1087,22 @@
 
               <div class="layer-box" id="layerBox">
                 <div class="section-head" style="margin-bottom:0;">
-                  <span class="title">Synced Overdub Layer</span>
+                  <span class="title">Overdub Layer</span>
                   <div class="preset-actions">
-                    <span class="slider-val" id="layerMeta" style="align-self:center;margin-right:4px;">—</span>
+                    <div class="mode-switch" id="layerModeSwitch">
+                      <button class="mode-btn active" data-layer-mode="lock">LOCK</button>
+                      <button class="mode-btn" data-layer-mode="phase">PHASE</button>
+                    </div>
                     <button class="micro-btn active" id="layerToggleBtn">ON</button>
                     <button class="micro-btn" id="layerClearBtn">CLR</button>
                   </div>
                 </div>
+
+                <div class="layer-subhead">
+                  <span class="slider-val" id="layerMeta">—</span>
+                  <span class="slider-val" id="layerModeNote">BAR-SYNCED</span>
+                </div>
+
                 <div class="slider-block">
                   <div class="slider-header">
                     <span class="label-txt">Layer Level</span>
@@ -997,6 +1112,23 @@
                     <div class="slider-rail">
                       <div class="slider-fill" style="width:90%"></div>
                       <div class="slider-thumb" style="left:90%"></div>
+                    </div>
+                  </div>
+                </div>
+
+                <div class="slider-block hidden" id="layerPhaseBlock">
+                  <div class="slider-header">
+                    <span class="label-txt">Phase Drift</span>
+                    <div class="tempo-right">
+                      <button class="rate-btn" id="layerDriftZeroBtn">0%</button>
+                      <span class="slider-val" id="val-layer-drift">0.0%</span>
+                    </div>
+                  </div>
+                  <div class="slider-track" data-slider="layer-drift" data-bipolar="1">
+                    <div class="slider-rail">
+                      <div class="slider-center-mark"></div>
+                      <div class="slider-fill" style="left:50%;width:0%"></div>
+                      <div class="slider-thumb" style="left:50%"></div>
                     </div>
                   </div>
                 </div>
@@ -1014,7 +1146,7 @@
       "use strict";
 
       /* =========================================================
-         1. SCALES, EXPANDED ENGINES & STATE MODEL
+         1. SCALES, ENGINES, ARPEGGIATOR & STATE MODEL
       ========================================================= */
       const SCALES = [
         { name: "MINOR PENTATONIC", intervals: [0, 3, 5, 7, 10] },
@@ -1027,6 +1159,28 @@
         { name: "WHOLE TONE",       intervals: [0, 2, 4, 6, 8, 10] },
         { name: "HARMONIC MINOR",   intervals: [0, 2, 3, 5, 7, 8, 11] },
         { name: "CHROMATIC",        intervals: [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11] }
+      ];
+
+      const ARP_DIRS = [
+        { id: "up",     name: "UP" },
+        { id: "down",   name: "DOWN" },
+        { id: "updown", name: "UP / DOWN" },
+        { id: "zigzag", name: "ZIGZAG" },
+        { id: "order",  name: "AS SEED" },
+        { id: "random", name: "RANDOM" }
+      ];
+
+      const ARP_PARAMS = [
+        { id: "noteCount", label: "Chord Notes",   val: 0.333, fmt: v => `${Math.round(2 + v * 6)} N` },
+        { id: "octaves",   label: "Octave Span",   val: 0.333, fmt: v => `${Math.round(1 + v * 3)} OCT` },
+        { id: "stepLen",   label: "Step Length",   val: 0.467, fmt: v => `${Math.round(2 + v * 30)} ST` },
+        { id: "gateLen",   label: "Gate Length",   val: 0.56,  fmt: v => `${Math.round((0.08 + v * 0.92) * 100)}%` },
+        { id: "swing",     label: "Swing",         val: 0.0,   fmt: v => `${Math.round((0.50 + v * 0.25) * 100)}%` },
+        { id: "rests",     label: "Rests",         val: 0.15,  fmt: v => `${Math.round(v * 80)}%` },
+        { id: "ties",      label: "Ties",          val: 0.14,  fmt: v => `${Math.round(v * 80)}%` },
+        { id: "prob",      label: "Probability",   val: 0.92,  fmt: v => `${Math.round(v * 100)}%` },
+        { id: "octShift",  label: "Octave Shift",  val: 0.50,  bipolarMark: true, fmt: v => { const o = Math.round((v - 0.5) * 4); return `${o > 0 ? "+" : ""}${o} OCT`; } },
+        { id: "octJump",   label: "Step Oct Jump", val: 0.15,  fmt: v => `${Math.round(v * 100)}%` }
       ];
 
       const RATIO_STOPS = [0.25, 0.5, 0.75, 1.0, 1.25, 1.5, 2.0, 2.5, 3.0, 4.0];
@@ -1190,10 +1344,12 @@
       ];
 
       const WAVEFORMS = ["SIN", "TRI", "SAW", "SQR", "S&H"];
+      const NOTE_NAMES = ["C", "C#", "D", "D#", "E", "F", "F#", "G", "G#", "A", "A#", "B"];
 
       const state = {
         page: 0,
         running: false,
+        seqMode: "turing",
         engineId: "hybrid",
         tempo: 118,
         tmRate: 1,
@@ -1201,9 +1357,15 @@
         gateDensity: 0.62,
         scaleIndex: 0,
         currentStep: 0,
+        arpStepCounter: 0,
         masterStep: 0,
         masterBarTotal: 0,
         steps: [],
+        arp: {
+          dir: "up",
+          seedDegrees: [],
+          stepSeeds: []
+        },
         mods: [
           { wave: "SIN", divIndex: 3, target: "cutoff",      amount: 0.0, phase: 0, shVal: 0, lastCycle: -1 },
           { wave: "TRI", divIndex: 5, target: "gateDensity", amount: 0.0, phase: 0, shVal: 0, lastCycle: -1 },
@@ -1218,6 +1380,8 @@
         bars: 4,
         recBpm: 118,
         enabled: false,
+        mode: "lock", // "lock" | "phase"
+        phaseDrift: 0, // -0.06 .. +0.06
         gain: 0.90,
         activeSource: null
       };
@@ -1228,7 +1392,24 @@
           gateVal: Math.random()
         }));
       }
+
+      function initArpSeeds() {
+        const pool = [];
+        for (let i = 0; i < 8; i++) {
+          pool.push(Math.random());
+        }
+        state.arp.seedDegrees = pool;
+        state.arp.stepSeeds = Array.from({ length: 64 }, () => ({
+          restVal: Math.random(),
+          tieVal: Math.random(),
+          octVal: Math.random(),
+          octSign: Math.random() < 0.72 ? 1 : -1,
+          randPick: Math.random()
+        }));
+      }
+
       initSteps();
+      initArpSeeds();
 
       function getCurrentEngine() {
         return ENGINES[state.engineId];
@@ -1245,6 +1426,131 @@
         if (!p) return 0;
         const mod = state.modOffsets[id] || 0;
         return Math.max(0, Math.min(1, p.val + mod));
+      }
+
+      function getEffectiveArpParam(id) {
+        const p = ARP_PARAMS.find(s => s.id === id);
+        if (!p) return 0;
+        const mod = state.modOffsets[`arp:${id}`] || 0;
+        return Math.max(0, Math.min(1, p.val + mod));
+      }
+
+      function getArpValues() {
+        const noteCount = Math.round(2 + getEffectiveArpParam("noteCount") * 6);
+        const octaves   = Math.round(1 + getEffectiveArpParam("octaves") * 3);
+        const stepLen   = Math.round(2 + getEffectiveArpParam("stepLen") * 30);
+        const gateLen   = 0.08 + getEffectiveArpParam("gateLen") * 0.92;
+        const swing     = 0.50 + getEffectiveArpParam("swing") * 0.25;
+        const rests     = getEffectiveArpParam("rests") * 0.80;
+        const ties      = getEffectiveArpParam("ties") * 0.80;
+        const prob      = getEffectiveArpParam("prob");
+        const octShift  = Math.round((getEffectiveArpParam("octShift") - 0.5) * 4);
+        const octJump   = getEffectiveArpParam("octJump");
+        return { noteCount, octaves, stepLen, gateLen, swing, rests, ties, prob, octShift, octJump };
+      }
+
+      function getArpBaseChordMidis(noteCount, octShift) {
+        const intervals = SCALES[state.scaleIndex].intervals;
+        const spanNotes = Math.max(intervals.length, Math.floor(intervals.length * 1.4));
+        const used = new Set();
+        const raw = [];
+        for (let i = 0; i < noteCount; i++) {
+          const seed = state.arp.seedDegrees[i % state.arp.seedDegrees.length];
+          let idx = Math.min(spanNotes - 1, Math.floor(seed * spanNotes));
+          let tries = 0;
+          while (used.has(idx) && tries < spanNotes) {
+            idx = (idx + 1) % spanNotes;
+            tries++;
+          }
+          used.add(idx);
+          const oct = Math.floor(idx / intervals.length);
+          const deg = intervals[idx % intervals.length];
+          const midi = 36 + octShift * 12 + oct * 12 + deg;
+          raw.push(midi);
+        }
+        return raw;
+      }
+
+      function buildArpSequence(vals) {
+        const baseOrder = getArpBaseChordMidis(vals.noteCount, vals.octShift);
+        const sorted = [...baseOrder].sort((a, b) => a - b);
+
+        const expanded = [];
+        const src = state.arp.dir === "order" ? baseOrder : sorted;
+        for (let o = 0; o < vals.octaves; o++) {
+          for (let i = 0; i < src.length; i++) {
+            expanded.push(src[i] + o * 12);
+          }
+        }
+
+        let ordered = [];
+        if (state.arp.dir === "up" || state.arp.dir === "order") {
+          ordered = expanded;
+        } else if (state.arp.dir === "down") {
+          ordered = [...expanded].reverse();
+        } else if (state.arp.dir === "updown") {
+          if (expanded.length <= 2) {
+            ordered = expanded;
+          } else {
+            ordered = [...expanded, ...expanded.slice(1, -1).reverse()];
+          }
+        } else if (state.arp.dir === "zigzag") {
+          let l = 0, r = expanded.length - 1;
+          while (l <= r) {
+            ordered.push(expanded[l++]);
+            if (l <= r) ordered.push(expanded[r--]);
+          }
+        } else {
+          ordered = expanded;
+        }
+
+        const pattern = [];
+        let prevActiveMidi = null;
+        for (let s = 0; s < vals.stepLen; s++) {
+          const seed = state.arp.stepSeeds[s % 64];
+          let midi;
+          if (state.arp.dir === "random") {
+            midi = ordered[Math.floor(seed.randPick * ordered.length) % ordered.length];
+          } else {
+            midi = ordered[s % ordered.length];
+          }
+
+          if (vals.octJump > 0.01 && seed.octVal < vals.octJump) {
+            midi += seed.octSign * 12;
+          }
+          midi = Math.max(24, Math.min(96, midi));
+
+          const isRest = seed.restVal < vals.rests;
+          const isTie = !isRest && prevActiveMidi !== null && (seed.tieVal < vals.ties);
+          const effectiveMidi = isTie ? prevActiveMidi : midi;
+
+          if (isRest) {
+            prevActiveMidi = null;
+          } else if (!isTie) {
+            prevActiveMidi = midi;
+          }
+
+          pattern.push({
+            midi: effectiveMidi,
+            isRest,
+            isTie,
+            normPitch: Math.max(0.05, Math.min(1, (effectiveMidi - 24) / 60))
+          });
+        }
+
+        return { baseOrder, pattern };
+      }
+
+      function updateArpChordReadout() {
+        const el = document.getElementById("arpNotesReadout");
+        if (!el) return;
+        const vals = getArpValues();
+        const midis = getArpBaseChordMidis(vals.noteCount, vals.octShift);
+        const names = midis.map(m => {
+          const clamped = Math.max(12, Math.min(108, m));
+          return `${NOTE_NAMES[clamped % 12]}${Math.floor(clamped / 12) - 1}`;
+        });
+        el.textContent = `${names.join(" · ")}`;
       }
 
       /* =========================================================
@@ -1265,7 +1571,6 @@
 
       let ringsVoices = [];
 
-      // Sample-locked PCM capture nodes & buffers
       let recSyncGate = null;
       let pcmCapture = {
         active: false,
@@ -1273,7 +1578,7 @@
         chunksR: [],
         chunksSync: []
       };
-      let lastCapturedPcm = null; // { buffer, bars, bpm }
+      let lastCapturedPcm = null;
 
       function recordFreqChange(freq, time) {
         lastNoteFreq = freq;
@@ -1380,24 +1685,24 @@
             for (let k = 0; k < freqs.length; k++) {
               const f = freqs[k];
               const lfo = 0.65 + 0.35 * Math.sin(2 * Math.PI * (0.5 + k * 0.37) * t);
-              s += Math.sin(2 * Math.PI * f * t + Math.sin(2 * Math.PI * f * 2 * t) * 0.25) * lfo * 0.22;
+              s += Math.sin(2 * Math.PI * f * t + Math.sin(2 * Math.PI * f * 2 * t) * 0.25) * lfo * 0.28;
             }
           } else if (mode === 1) {
             const slice = Math.floor(norm * 4);
             const localT = (norm * 4 - slice) * (barSec / 4);
             const f = freqs[slice % freqs.length];
-            const env = Math.exp(-localT * 6.0);
+            const env = Math.exp(-localT * 5.0);
             const fm = Math.sin(2 * Math.PI * f * 2.0 * localT) * env * 0.9;
-            s = Math.sin(2 * Math.PI * f * localT + fm) * env * 0.55;
+            s = Math.sin(2 * Math.PI * f * localT + fm) * env * 0.72;
           } else {
             for (let k = 0; k < freqs.length; k++) {
               const trig = (norm * 4 + k * 0.25) % 1;
-              const env = Math.exp(-trig * 4.5);
-              s += Math.sin(2 * Math.PI * freqs[k] * t * (1 + 0.002 * Math.sin(t * 7))) * env * 0.26;
+              const env = Math.exp(-trig * 4.0);
+              s += Math.sin(2 * Math.PI * freqs[k] * t * (1 + 0.002 * Math.sin(t * 7))) * env * 0.32;
             }
           }
           const fade = Math.min(1, i / 500, (len - 1 - i) / 500);
-          d[i] = Math.tanh(s * 0.95) * fade;
+          d[i] = Math.tanh(s * 1.15) * fade;
         }
 
         granularBuffer = buf;
@@ -1460,7 +1765,6 @@
         peakLimiter.attack.value = 0.012;
         peakLimiter.release.value = 0.22;
 
-        // Backing Overdub Layer bus merges right before safety ceiling so prior takes aren't double-compressed
         const layerBus = ctx.createGain();
         layerBus.gain.value = layer.enabled ? layer.gain : 0.0001;
 
@@ -1497,7 +1801,6 @@
         masterGain.connect(ctx.destination);
         masterGain.connect(audioDest);
 
-        // Sample-accurate 3-channel PCM capture (L, R, SyncGate) tapped from safetyPost
         recSyncGate = ctx.createConstantSource();
         recSyncGate.offset.value = 0;
         recSyncGate.start();
@@ -1704,7 +2007,7 @@
         };
       }
 
-      /* --- ENGINE 2: RINGS PM (POLYPHONIC MODAL + EXACT KARPLUS-STRONG) --- */
+      /* --- ENGINE 2: RINGS PM (POLYPHONIC MODAL + KARPLUS-STRONG) --- */
       function buildRingsEngine(dest) {
         const woodBody = ctx.createBiquadFilter();
         woodBody.type = "peaking";
@@ -1836,7 +2139,7 @@
         return buf;
       }
 
-      function spawnRingsVoice(freq, time, stepDur) {
+      function spawnRingsVoice(freq, time, gateDur) {
         const a = engAudio.rings;
         if (!a) return;
 
@@ -1865,13 +2168,14 @@
         const atk       = 0.005 + Math.pow(getEffectiveParam("attack"), 2) * 0.42;
         const rel       = 0.09 + Math.pow(getEffectiveParam("decay"), 1.8) * 1.9;
 
-        const totalDur = Math.min(2.6, Math.max(atk + 0.16, atk + rel * 1.35));
+        const holdDur = Math.max(atk, gateDur * 0.65);
+        const totalDur = Math.min(3.8, Math.max(holdDur + 0.16, holdDur + rel * 1.35));
         const endTime = time + totalDur;
 
         const voiceEnv = ctx.createGain();
         voiceEnv.gain.setValueAtTime(0.0001, time);
         voiceEnv.gain.setTargetAtTime(1.0, time, Math.max(0.0035, atk * 0.35));
-        const relStart = time + Math.max(atk, stepDur * 0.35);
+        const relStart = time + holdDur;
         voiceEnv.gain.setTargetAtTime(0.0001, relStart, Math.max(0.03, rel * 0.42));
         voiceEnv.gain.linearRampToValueAtTime(0, endTime);
         voiceEnv.connect(a.woodBody);
@@ -2050,17 +2354,28 @@
         };
       }
 
-      /* --- ENGINE 4: GRANULAR --- */
+      /* --- ENGINE 4: GRANULAR (BOOSTED GAIN STAGING) --- */
       function buildGranularEngine(dest) {
-        const grainBus = ctx.createGain(); grainBus.gain.value = 0.85;
-        const filter = ctx.createBiquadFilter(); filter.type = "lowpass"; filter.frequency.value = 6000;
-        const vca = ctx.createGain(); vca.gain.value = 0;
+        const grainBus = ctx.createGain();
+        grainBus.gain.value = 1.85;
 
-        grainBus.connect(filter);
+        const grainSat = ctx.createWaveShaper();
+        grainSat.curve = makeSoftClipCurve(1.25, 2048);
+        grainSat.oversample = "2x";
+
+        const filter = ctx.createBiquadFilter();
+        filter.type = "lowpass";
+        filter.frequency.value = 6000;
+
+        const vca = ctx.createGain();
+        vca.gain.value = 0;
+
+        grainBus.connect(grainSat);
+        grainSat.connect(filter);
         filter.connect(vca);
         vca.connect(dest);
 
-        engAudio.granular = { grainBus, filter, vca };
+        engAudio.granular = { grainBus, grainSat, filter, vca };
       }
 
       function silenceInactiveEngines(time) {
@@ -2206,10 +2521,11 @@
         }
       }
 
-      /* --- TRIGGER NOTE PER ENGINE (ZERO CLICKS) --- */
-      function triggerEngineNote(freq, time, stepDur) {
+      /* --- TRIGGER NOTE PER ENGINE (RESPECTS GATE LENGTH & TIES) --- */
+      function triggerEngineNote(freq, time, stepDur, gateDurOverride) {
         if (!ctx || !engAudio.hybrid) return;
         recordFreqChange(freq, time);
+        const gateLen = gateDurOverride ?? (stepDur * 0.68);
 
         if (state.engineId === "hybrid") {
           const a = engAudio.hybrid;
@@ -2226,7 +2542,6 @@
           const A = getAttackSec(getEffectiveParam("attack"));
           const D = getDecaySec(getEffectiveParam("decay"));
           const S = Math.max(0.001, getEffectiveParam("sustain") * 0.68);
-          const gateLen = stepDur * 0.68;
           const atkEnd = time + Math.min(A, gateLen * 0.78);
 
           const vca = a.vca.gain;
@@ -2252,7 +2567,7 @@
           const lpgDecay = 0.05 + Math.pow(getEffectiveParam("decay"), 1.8) * 1.55;
           const hold = getEffectiveParam("sustain") * 0.65;
           const atk = 0.012 + (1 - strike) * 0.045;
-          const gateLen = stepDur * 0.58;
+          const lpgGate = gateLen * 0.86;
           const peakCut = Math.min(8800, baseCut * (0.75 + strike * 1.25));
           const holdCut = Math.max(140, baseCut * (0.18 + hold * 0.42));
 
@@ -2265,10 +2580,10 @@
           smoothRetrigger(vca, time);
           vca.setTargetAtTime(0.80, time, Math.max(0.005, atk * 0.40));
           vca.setTargetAtTime(Math.max(0.001, hold * 0.56), time + atk, Math.max(0.02, lpgDecay * 0.28));
-          vca.setTargetAtTime(0.0001, Math.max(time + gateLen * 0.65, time + atk + 0.004), Math.max(0.03, lpgDecay * 0.42));
+          vca.setTargetAtTime(0.0001, Math.max(time + lpgGate, time + atk + 0.004), Math.max(0.03, lpgDecay * 0.42));
         }
         else if (state.engineId === "rings") {
-          spawnRingsVoice(freq, time, stepDur);
+          spawnRingsVoice(freq, time, gateLen);
         }
         else if (state.engineId === "analog") {
           const a = engAudio.analog;
@@ -2290,7 +2605,6 @@
           const baseCut = getCutoffHz(getEffectiveParam("cutoff"));
           const envAmt = getEffectiveParam("envAmt");
           const peakCut = Math.min(12500, baseCut + envAmt * 8000);
-          const gateLen = stepDur * 0.68;
           const atkEnd = time + Math.min(A, gateLen * 0.78);
 
           [a.filter1.frequency, a.filter2.frequency].forEach(fp => {
@@ -2309,15 +2623,15 @@
           const a = engAudio.granular;
           const A = getAttackSec(getEffectiveParam("attack"));
           const D = getDecaySec(getEffectiveParam("decay"));
-          const S = Math.max(0.001, getEffectiveParam("sustain") * 0.85);
-          const gateLen = stepDur * 0.82;
-          const atkEnd = time + Math.min(A, gateLen * 0.75);
+          const S = Math.max(0.001, getEffectiveParam("sustain") * 0.88);
+          const granGate = Math.max(0.02, gateLen * 1.15);
+          const atkEnd = time + Math.min(A, granGate * 0.75);
 
           const vca = a.vca.gain;
           smoothRetrigger(vca, time);
           vca.setTargetAtTime(1.0, time, Math.max(0.004, A * 0.38));
           vca.setTargetAtTime(S, atkEnd, Math.max(0.015, D * 0.4));
-          vca.setTargetAtTime(0.0001, Math.max(time + gateLen, atkEnd + 0.004), 0.045 + D * 0.25);
+          vca.setTargetAtTime(0.0001, Math.max(time + granGate, atkEnd + 0.004), 0.045 + D * 0.25);
         }
       }
 
@@ -2357,7 +2671,7 @@
           src.playbackRate.value = rate;
 
           const g = ctx.createGain();
-          const amp = Math.min(0.45, 0.55 / Math.sqrt(Math.max(1, density * grainDur)));
+          const amp = Math.min(0.68, 0.88 / Math.sqrt(Math.max(1, density * grainDur)));
           const t0 = nextGrainTime;
           const atkTime = Math.max(0.008, grainDur * (0.22 + shape * 0.28));
           const relTime = Math.max(0.010, grainDur - atkTime);
@@ -2376,7 +2690,7 @@
         }
       }
 
-      /* --- 1-BAR MICROPHONE SAMPLER --- */
+      /* --- 1-BAR MICROPHONE SAMPLER (RMS-NORMALIZED & LOUD) --- */
       async function sampleMicOneBar() {
         if (isMicSampling) return;
         if (!ctx) initAudio();
@@ -2428,18 +2742,28 @@
               silent.disconnect();
               stream.getTracks().forEach(t => t.stop());
 
-              let peak = 0.001;
-              for (let i = 0; i < recorded.length; i++) {
-                const a = Math.abs(recorded[i]);
-                if (a > peak) peak = a;
+              const filtered = new Float32Array(targetSamples);
+              let prevIn = 0, prevOut = 0, sumSq = 0;
+              for (let i = 0; i < targetSamples; i++) {
+                const x = recorded[i];
+                const y = x - prevIn + 0.995 * prevOut;
+                prevIn = x;
+                prevOut = y;
+                filtered[i] = y;
+                sumSq += y * y;
               }
-              const normGain = Math.min(6, 0.85 / peak);
+
+              const rms = Math.sqrt(sumSq / targetSamples);
+              const normGain = Math.min(28, Math.max(1.2, 0.26 / Math.max(0.004, rms)));
+
               const buf = ctx.createBuffer(1, targetSamples, ctx.sampleRate);
               const out = buf.getChannelData(0);
+              const fadeSamples = Math.min(targetSamples >> 2, 360);
               for (let i = 0; i < targetSamples; i++) {
-                const fade = Math.min(1, i / 360, (targetSamples - 1 - i) / 360);
-                out[i] = Math.max(-1, Math.min(1, recorded[i] * normGain)) * fade;
+                const fade = Math.min(1, i / fadeSamples, (targetSamples - 1 - i) / fadeSamples);
+                out[i] = Math.tanh(filtered[i] * normGain) * 0.92 * fade;
               }
+
               granularBuffer = buf;
               computePeaks(buf);
               micBtn.classList.remove("active");
@@ -2455,7 +2779,7 @@
       }
 
       /* =========================================================
-         3. LAYER LOOP PLAYBACK & BAR-SYNCED SCHEDULER
+         3. LAYER LOOP PLAYBACK (LOCK & REICH PHASE MODES)
       ========================================================= */
       function stopLayerPlayback(time) {
         if (!ctx) return;
@@ -2469,7 +2793,6 @@
       }
 
       function getLayerTempoMatch() {
-        // Original pitch whenever tempo matches 1x, 2x, or 0.5x of recorded BPM!
         if (Math.abs(state.tempo - layer.recBpm) <= 0.5) {
           return { rate: 1.0, masterBarPeriod: layer.bars };
         }
@@ -2479,7 +2802,6 @@
         if (Math.abs(state.tempo - layer.recBpm * 0.5) <= 1.0) {
           return { rate: 1.0, masterBarPeriod: Math.max(1, Math.round(layer.bars * 0.5)) };
         }
-        // Arbitrary tempo change: speed follows tempo cleanly
         return { rate: state.tempo / layer.recBpm, masterBarPeriod: layer.bars };
       }
 
@@ -2489,6 +2811,7 @@
 
         const src = ctx.createBufferSource();
         src.buffer = layer.buffer;
+        src.loop = false;
         const match = getLayerTempoMatch();
         src.playbackRate.setValueAtTime(match.rate, time);
         src.connect(master.layerBus);
@@ -2497,6 +2820,49 @@
         src.onended = () => {
           if (layer.activeSource === src) layer.activeSource = null;
         };
+      }
+
+      function triggerLayerPhaseAtTime(time) {
+        if (!ctx || !master || !layer.buffer) return;
+        stopLayerPlayback(time);
+
+        const src = ctx.createBufferSource();
+        src.buffer = layer.buffer;
+        src.loop = true;
+        src.playbackRate.setValueAtTime(1 + layer.phaseDrift, time);
+        src.connect(master.layerBus);
+        src.start(time);
+        layer.activeSource = src;
+        src.onended = () => {
+          if (layer.activeSource === src) layer.activeSource = null;
+        };
+      }
+
+      function syncLayerPlaybackRate() {
+        if (!ctx || !layer.activeSource) return;
+        if (layer.mode === "phase") {
+          layer.activeSource.playbackRate.setTargetAtTime(1 + layer.phaseDrift, ctx.currentTime, 0.02);
+        } else {
+          const match = getLayerTempoMatch();
+          layer.activeSource.playbackRate.setTargetAtTime(match.rate, ctx.currentTime, 0.03);
+        }
+      }
+
+      function setLayerMode(mode) {
+        if (mode !== "lock" && mode !== "phase") return;
+        if (layer.mode === mode) return;
+        layer.mode = mode;
+
+        if (ctx && state.running && layer.activeSource) {
+          if (mode === "phase") {
+            layer.activeSource.loop = true;
+            syncLayerPlaybackRate();
+          } else {
+            // Smoothly return rate; next masterBarPeriod boundary re-syncs to Bar 01
+            syncLayerPlaybackRate();
+          }
+        }
+        updateLayerUI();
       }
 
       function syncLayerGain(time) {
@@ -2527,15 +2893,32 @@
         const box = document.getElementById("layerBox");
         const tog = document.getElementById("layerToggleBtn");
         const meta = document.getElementById("layerMeta");
+        const note = document.getElementById("layerModeNote");
+        const phaseBlock = document.getElementById("layerPhaseBlock");
+
+        document.querySelectorAll("[data-layer-mode]").forEach(btn => {
+          btn.classList.toggle("active", btn.dataset.layerMode === layer.mode);
+        });
 
         if (layer.buffer) {
           pill.classList.add("loaded");
           pill.classList.toggle("active", layer.enabled);
-          pill.textContent = layer.enabled ? "LAYER" : "L:MUTE";
+          pill.textContent = layer.enabled ? (layer.mode === "phase" ? "PHASE" : "LAYER") : "L:MUTE";
+
           box.classList.add("visible");
           tog.classList.toggle("active", layer.enabled);
           tog.textContent = layer.enabled ? "ON" : "MUTE";
-          meta.textContent = `${layer.bars}B · ${layer.recBpm} BPM`;
+
+          if (layer.mode === "phase") {
+            const effBpm = (layer.recBpm * (1 + layer.phaseDrift)).toFixed(1);
+            meta.textContent = `${layer.bars}B · ${effBpm} BPM`;
+            note.textContent = "FREE TAPE PHASE";
+            phaseBlock.classList.remove("hidden");
+          } else {
+            meta.textContent = `${layer.bars}B · ${layer.recBpm} BPM`;
+            note.textContent = "BAR-SYNCED";
+            phaseBlock.classList.add("hidden");
+          }
         } else {
           pill.classList.remove("loaded", "active");
           box.classList.remove("visible");
@@ -2543,10 +2926,8 @@
       }
 
       /* =========================================================
-         4. TURING MACHINE SCHEDULER (DUAL MASTER-BAR + TM-RATE CLOCK)
+         4. SEQUENCER SCHEDULER (TURING + ARPEGGIATOR)
       ========================================================= */
-      const NOTE_NAMES = ["C", "C#", "D", "D#", "E", "F", "F#", "G", "G#", "A", "A#", "B"];
-
       function quantizePitch(norm) {
         const intervals = SCALES[state.scaleIndex].intervals;
         const octaves = 2.5;
@@ -2560,27 +2941,38 @@
         return { freq, label };
       }
 
+      function midiToNoteInfo(midi) {
+        const clamped = Math.max(12, Math.min(108, midi));
+        const freq = 440 * Math.pow(2, (clamped - 69) / 12);
+        const label = `${NOTE_NAMES[clamped % 12]}${Math.floor(clamped / 12) - 1}`;
+        return { freq, label };
+      }
+
       let masterNextTime = 0;
       let tmNextTime = 0;
       let pendingRateSync = false;
       let schedulerTimer = null;
+      let arpHeldChainRemaining = 0;
+
+      function getStepSwungDur(baseStepDur, stepCounter, swing) {
+        if (state.seqMode !== "arp") return baseStepDur;
+        return stepCounter % 2 === 0
+          ? 2 * baseStepDur * swing
+          : 2 * baseStepDur * (1 - swing);
+      }
 
       function scheduleMasterGridStep(mStep, time) {
-        // Trigger at the start of every master bar (step % 16 === 0)
         if (mStep % 16 === 0) {
           const isBarOne = (mStep === 0);
 
-          // 1) Check finishing 4-bar recording boundary FIRST (at completion of 4*N bars)
           if (recPhase === "finishing" && isBarOne && recMasterBarsRecorded > 0 && recMasterBarsRecorded % 4 === 0) {
             finalizeSyncedRecordingAt(time, recMasterBarsRecorded);
           }
 
-          // 2) Check armed recording punch-in on Bar 01
           if (recPhase === "armed" && isBarOne) {
             beginSyncedRecordingAt(time);
           }
 
-          // 3) Count completed master bars during active recording
           if (recPhase === "recording" || recPhase === "finishing") {
             recMasterBarsRecorded++;
             const delayMs = Math.max(0, (time - ctx.currentTime) * 1000);
@@ -2592,27 +2984,32 @@
             }, delayMs);
           }
 
-          // 4) Trigger Layer loop cleanly on its bar boundary (never misses Bar 01!)
           if (layer.buffer) {
-            const match = getLayerTempoMatch();
-            if (state.masterBarTotal % match.masterBarPeriod === 0) {
-              triggerLayerAtTime(time);
+            if (layer.mode === "phase") {
+              if (!layer.activeSource && isBarOne) {
+                triggerLayerPhaseAtTime(time);
+              }
+            } else {
+              const match = getLayerTempoMatch();
+              if (state.masterBarTotal % match.masterBarPeriod === 0) {
+                triggerLayerAtTime(time);
+              }
             }
           }
 
           state.masterBarTotal++;
         }
 
-        // Sync TM rate change cleanly on quarter-note boundaries
         if (pendingRateSync && mStep % 4 === 0) {
           tmNextTime = time;
+          state.arpStepCounter = 0;
+          arpHeldChainRemaining = 0;
           pendingRateSync = false;
         }
       }
 
-      function scheduleTmStep(stepIndex, time) {
+      function scheduleTuringStep(stepIndex, time, stepDur) {
         const step = state.steps[stepIndex];
-        const stepDur = (60 / state.tempo / 4) / state.tmRate;
 
         if (state.drift > 0.001 && Math.random() < state.drift) {
           if (state.drift > 0.85) {
@@ -2629,7 +3026,7 @@
         const note = quantizePitch(step.pitch);
 
         if (gateOn && ctx) {
-          triggerEngineNote(note.freq, time, stepDur);
+          triggerEngineNote(note.freq, time, stepDur, stepDur * 0.68);
         }
 
         const delayMs = Math.max(0, (time - ctx.currentTime) * 1000);
@@ -2643,21 +3040,73 @@
         }, delayMs);
       }
 
+      function scheduleArpStep(visualIdx, arpCounter, time, baseStepDur) {
+        const vals = getArpValues();
+        const stepDur = getStepSwungDur(baseStepDur, arpCounter, vals.swing);
+        const { pattern } = buildArpSequence(vals);
+        const arpIdx = arpCounter % vals.stepLen;
+        const cell = pattern[arpIdx];
+
+        let firedNote = null;
+
+        if (arpHeldChainRemaining > 0) {
+          arpHeldChainRemaining--;
+        } else if (!cell.isRest && Math.random() <= vals.prob) {
+          let tieSpan = 0;
+          let totalGateDur = 0;
+          for (let k = 1; k <= 8; k++) {
+            const nextStep = pattern[(arpIdx + k) % vals.stepLen];
+            if (!nextStep.isRest && nextStep.isTie) {
+              tieSpan++;
+              totalGateDur += getStepSwungDur(baseStepDur, arpCounter + k - 1, vals.swing);
+            } else {
+              break;
+            }
+          }
+          const finalStepDur = getStepSwungDur(baseStepDur, arpCounter + tieSpan, vals.swing);
+          totalGateDur += finalStepDur * vals.gateLen;
+          arpHeldChainRemaining = tieSpan;
+
+          const note = midiToNoteInfo(cell.midi);
+          firedNote = note;
+          if (ctx) {
+            triggerEngineNote(note.freq, time, stepDur, totalGateDur);
+          }
+        }
+
+        const delayMs = Math.max(0, (time - ctx.currentTime) * 1000);
+        setTimeout(() => {
+          if (!state.running) return;
+          updateMatrixPlayhead(visualIdx);
+          if (firedNote) {
+            activeNoteLabel = firedNote.label;
+            document.getElementById("noteReadout").textContent = firedNote.label;
+          }
+        }, delayMs);
+
+        return stepDur;
+      }
+
       function schedulerTick() {
         if (!state.running || !ctx) return;
         const lookahead = 0.09;
         const masterStepDur = 60 / state.tempo / 4;
+        const baseTmDur = masterStepDur / state.tmRate;
 
-        // Interleave master bar events and TM note events strictly in chronological order
         while (masterNextTime < ctx.currentTime + lookahead || tmNextTime < ctx.currentTime + lookahead) {
           if (masterNextTime <= tmNextTime) {
             scheduleMasterGridStep(state.masterStep, masterNextTime);
             masterNextTime += masterStepDur;
             state.masterStep = (state.masterStep + 1) % 64;
           } else {
-            scheduleTmStep(state.currentStep, tmNextTime);
-            const tmStepDur = masterStepDur / state.tmRate;
-            tmNextTime += tmStepDur;
+            let stepDur = baseTmDur;
+            if (state.seqMode === "turing") {
+              scheduleTuringStep(state.currentStep, tmNextTime, baseTmDur);
+            } else {
+              stepDur = scheduleArpStep(state.currentStep, state.arpStepCounter, tmNextTime, baseTmDur);
+              state.arpStepCounter++;
+            }
+            tmNextTime += stepDur;
             state.currentStep = (state.currentStep + 1) % 64;
           }
         }
@@ -2676,8 +3125,10 @@
           btn.classList.add("running");
           label.textContent = "RUN";
           state.currentStep = 0;
+          state.arpStepCounter = 0;
           state.masterStep = 0;
           state.masterBarTotal = 0;
+          arpHeldChainRemaining = 0;
           pendingRateSync = false;
           freqTimeline = [{ time: ctx.currentTime, freq: lastNoteFreq }];
           const startT = ctx.currentTime + 0.04;
@@ -2702,7 +3153,6 @@
           activeNoteLabel = "—";
           document.getElementById("noteReadout").textContent = "—";
 
-          // Cleanly resolve any active/armed recording when sequencer stops
           if (recPhase === "armed") {
             cancelArmedRecording();
           } else if (recPhase === "recording" || recPhase === "finishing") {
@@ -2743,6 +3193,7 @@
         const eng = getCurrentEngine();
         state.modOffsets = { gateDensity: 0 };
         eng.params.forEach(p => { state.modOffsets[p.id] = 0; });
+        ARP_PARAMS.forEach(p => { state.modOffsets[`arp:${p.id}`] = 0; });
 
         const effBpm = state.tempo * state.tmRate;
         state.mods.forEach((mod, i) => {
@@ -2763,7 +3214,7 @@
         });
 
         const hasActiveSynthMod = state.mods.some(m =>
-          m.target !== "none" && m.target !== "gateDensity" && Math.abs(m.amount) > 0.005
+          m.target !== "none" && m.target !== "gateDensity" && !m.target.startsWith("arp:") && Math.abs(m.amount) > 0.005
         );
         if (ctx && state.running && hasActiveSynthMod) {
           applySynthParams(ctx.currentTime);
@@ -2772,7 +3223,7 @@
         const gateDot = document.getElementById("mod-dot-gateDensity");
         if (gateDot) {
           const gOff = state.modOffsets.gateDensity || 0;
-          if (Math.abs(gOff) > 0.005) {
+          if (state.seqMode === "turing" && Math.abs(gOff) > 0.005) {
             gateDot.style.left = `${getEffectiveGateDensity() * 100}%`;
             gateDot.style.opacity = "0.85";
             if (now - lastGateMatrixDraw > 70) {
@@ -2782,6 +3233,27 @@
           } else {
             gateDot.style.opacity = "0";
           }
+        }
+
+        let anyArpPatternMod = false;
+        ARP_PARAMS.forEach(p => {
+          const dot = document.getElementById(`mod-dot-arp-${p.id}`);
+          if (!dot) return;
+          const offset = state.modOffsets[`arp:${p.id}`] || 0;
+          if (state.seqMode === "arp" && Math.abs(offset) > 0.005) {
+            const eff = Math.max(0, Math.min(1, p.val + offset));
+            dot.style.left = `${eff * 100}%`;
+            dot.style.opacity = "0.85";
+            if (["noteCount", "octaves", "stepLen", "rests", "ties", "octShift", "octJump"].includes(p.id)) {
+              anyArpPatternMod = true;
+            }
+          } else {
+            dot.style.opacity = "0";
+          }
+        });
+        if (anyArpPatternMod && now - lastGateMatrixDraw > 75) {
+          lastGateMatrixDraw = now;
+          renderMatrix();
         }
 
         eng.params.forEach(p => {
@@ -2899,10 +3371,16 @@
 
         g.fillStyle = "#111111";
         g.font = '12px ui-monospace, "SF Mono", Menlo, monospace';
+        const seqTag = state.seqMode === "arp" ? "ARP" : "TRG";
         const engName = getCurrentEngine().short;
         const rateStr = state.tmRate === 1 ? "" : ` ${state.tmRate === 0.5 ? "1/2X" : "2X"}`;
-        const layerStr = layer.buffer && layer.enabled ? "  ·  +LAYER" : "";
-        g.fillText(`${engName}${rateStr}  ·  ${state.tempo} BPM  ·  ${activeNoteLabel}${layerStr}`, 14, 24);
+        let layerStr = "";
+        if (layer.buffer && layer.enabled) {
+          layerStr = layer.mode === "phase"
+            ? ` · +PHASE${layer.phaseDrift !== 0 ? ` ${(layer.phaseDrift > 0 ? "+" : "")}${(layer.phaseDrift * 100).toFixed(1)}%` : ""}`
+            : " · +LAYER";
+        }
+        g.fillText(`${seqTag} · ${engName}${rateStr} · ${state.tempo} BPM · ${activeNoteLabel}${layerStr}`, 14, 24);
 
         if (recPhase === "armed") {
           g.fillText("◌ ARMED · B01", w - 118, 24);
@@ -2957,12 +3435,17 @@
           ENGINES[eid].params.forEach(p => { engineParams[eid][p.id] = p.val; });
         });
 
+        const arpParams = {};
+        ARP_PARAMS.forEach(p => { arpParams[p.id] = p.val; });
+
         const now = new Date();
         const hh = String(now.getHours()).padStart(2, "0");
         const mm = String(now.getMinutes()).padStart(2, "0");
+        const seqTag = state.seqMode === "arp" ? "ARP" : "TRG";
 
         presets[slot] = {
-          meta: `${getCurrentEngine().short} · ${state.tempo} BPM · ${hh}:${mm}`,
+          meta: `${seqTag} · ${getCurrentEngine().short} · ${state.tempo} BPM · ${hh}:${mm}`,
+          seqMode: state.seqMode,
           engineId: state.engineId,
           tempo: state.tempo,
           tmRate: state.tmRate,
@@ -2970,6 +3453,12 @@
           gateDensity: state.gateDensity,
           scaleIndex: state.scaleIndex,
           steps: state.steps.map(s => ({ pitch: s.pitch, gateVal: s.gateVal })),
+          arp: {
+            dir: state.arp.dir,
+            seedDegrees: [...state.arp.seedDegrees],
+            stepSeeds: state.arp.stepSeeds.map(s => ({ ...s })),
+            params: arpParams
+          },
           engineParams,
           mods: state.mods.map(m => ({ wave: m.wave, divIndex: m.divIndex, target: m.target, amount: m.amount }))
         };
@@ -2985,14 +3474,29 @@
         const p = presets[slot];
         if (!p) return;
 
+        state.seqMode = p.seqMode === "arp" ? "arp" : "turing";
         state.engineId = ENGINES[p.engineId] ? p.engineId : "hybrid";
         state.tempo = p.tempo ?? 118;
         state.tmRate = p.tmRate ?? 1;
         state.drift = p.drift ?? 0.12;
         state.gateDensity = p.gateDensity ?? 0.62;
         state.scaleIndex = p.scaleIndex ?? 0;
+
         if (Array.isArray(p.steps) && p.steps.length === 64) {
           state.steps = p.steps.map(s => ({ pitch: s.pitch, gateVal: s.gateVal }));
+        }
+
+        if (p.arp) {
+          state.arp.dir = p.arp.dir || "up";
+          if (Array.isArray(p.arp.seedDegrees)) state.arp.seedDegrees = [...p.arp.seedDegrees];
+          if (Array.isArray(p.arp.stepSeeds) && p.arp.stepSeeds.length === 64) {
+            state.arp.stepSeeds = p.arp.stepSeeds.map(s => ({ ...s }));
+          }
+          if (p.arp.params) {
+            ARP_PARAMS.forEach(ap => {
+              if (typeof p.arp.params[ap.id] === "number") ap.val = p.arp.params[ap.id];
+            });
+          }
         }
 
         if (p.engineParams) {
@@ -3017,6 +3521,7 @@
 
         document.getElementById("scaleSelect").value = state.scaleIndex;
         document.getElementById("engineSelect").value = state.engineId;
+        document.getElementById("arpDirSelect").value = state.arp.dir;
         document.getElementById("val-tempo").textContent = `${state.tempo} BPM`;
         document.getElementById("val-drift").textContent = `${Math.round(state.drift * 100)}%`;
         document.getElementById("val-gate").textContent = `${Math.round(state.gateDensity * 100)}%`;
@@ -3025,10 +3530,12 @@
         setSliderVisual(document.querySelector('[data-slider="tm-gate"]'), state.gateDensity);
         updateTmRateButtons();
 
-        renderMatrix();
+        applySeqModeUI();
+        buildArpUI();
         buildSynthUI();
         buildModulators();
         attachSliders();
+        renderMatrix();
         silenceInactiveEngines();
         applySynthParams();
 
@@ -3077,7 +3584,7 @@
       /* --- MP4 + SAMPLE-LOCKED PCM RECORDER --- */
       let mediaRecorder = null;
       let recChunks = [];
-      let recPhase = "idle"; // "idle" | "armed" | "recording" | "finishing" | "finalizing"
+      let recPhase = "idle";
       let recStartTime = 0;
       let recTimerInterval = null;
       let recMasterBarsRecorded = 0;
@@ -3197,8 +3704,9 @@
           }
         }
 
+        // Exact 4/4 bar duration: 4 beats per bar * (60 / bpm) seconds
         const expectedSamples = recSyncedStart && barsCount > 0
-          ? Math.round(barsCount * 16 * (60 / bpm) * ctx.sampleRate)
+          ? Math.round(barsCount * 4 * (60 / bpm) * ctx.sampleRate)
           : Math.max(1, lastIdx - firstIdx);
 
         const outLen = Math.max(128, Math.min(totalLen - firstIdx, expectedSamples));
@@ -3209,7 +3717,6 @@
         outL.set(allL.subarray(firstIdx, firstIdx + outLen));
         outR.set(allR.subarray(firstIdx, firstIdx + outLen));
 
-        // 2ms fade-in and 3ms fade-out for zero-click seamless looping
         const fadeIn = Math.min(outLen >> 2, Math.floor(ctx.sampleRate * 0.002));
         const fadeOut = Math.min(outLen >> 2, Math.floor(ctx.sampleRate * 0.003));
         for (let i = 0; i < fadeIn; i++) {
@@ -3336,7 +3843,6 @@
 
         if (recPhase === "recording") {
           if (state.running) {
-            // Wait to complete the current 4-bar cycle cleanly
             recPhase = "finishing";
             updateRecTimer();
           } else {
@@ -3349,19 +3855,16 @@
           return;
         }
 
-        // Start new recording session
         document.getElementById("recExportRow").classList.remove("visible");
         document.getElementById("recPreview").classList.remove("visible");
 
         if (state.running) {
-          // Arm & wait for next Bar 01 / Step 01
           recPhase = "armed";
           document.getElementById("recBtn").classList.add("armed");
           document.getElementById("recPill").classList.add("active");
           document.getElementById("recStatus").textContent = "ARMED · WAIT BAR 01";
           updateRecTimer();
         } else {
-          // Sequencer stopped: immediate free recording
           recPhase = "recording";
           recSyncedStart = false;
           recSessionBpm = state.tempo;
@@ -3413,6 +3916,7 @@
 
       function promoteRecordingToLayer() {
         if (!lastCapturedPcm || !lastCapturedPcm.buffer) return;
+        stopLayerPlayback();
         layer.buffer = lastCapturedPcm.buffer;
         layer.bars = lastCapturedPcm.bars;
         layer.recBpm = lastCapturedPcm.bpm;
@@ -3420,8 +3924,7 @@
         syncLayerGain();
         updateLayerUI();
 
-        const st = document.getElementById("recStatus");
-        st.textContent = `LAYER · ${layer.bars} BARS`;
+        document.getElementById("recStatus").textContent = `LAYER · ${layer.bars} BARS`;
       }
 
       function getJamFilename() {
@@ -3485,8 +3988,15 @@
             cell.appendChild(barEl);
 
             cell.addEventListener("click", () => {
-              const st = state.steps[idx];
-              st.gateVal = st.gateVal < getEffectiveGateDensity() ? 0.99 : 0.01;
+              if (state.seqMode === "turing") {
+                const st = state.steps[idx];
+                st.gateVal = st.gateVal < getEffectiveGateDensity() ? 0.99 : 0.01;
+              } else {
+                const vals = getArpValues();
+                const arpIdx = idx % vals.stepLen;
+                const seed = state.arp.stepSeeds[arpIdx];
+                seed.restVal = seed.restVal < vals.rests ? 0.99 : 0.01;
+              }
               renderMatrix();
             });
 
@@ -3500,16 +4010,31 @@
       }
 
       function renderMatrix() {
-        const effGate = getEffectiveGateDensity();
         const cells = document.querySelectorAll(".step-cell");
-        cells.forEach(cell => {
-          const idx = Number(cell.dataset.step);
-          const st = state.steps[idx];
-          const barEl = cell.firstElementChild;
-          const gateOn = st.gateVal < effGate;
-          cell.classList.toggle("muted", !gateOn);
-          barEl.style.height = `${Math.max(4, Math.round(st.pitch * 26))}px`;
-        });
+        if (state.seqMode === "turing") {
+          const effGate = getEffectiveGateDensity();
+          cells.forEach(cell => {
+            const idx = Number(cell.dataset.step);
+            const st = state.steps[idx];
+            const barEl = cell.firstElementChild;
+            const gateOn = st.gateVal < effGate;
+            cell.classList.toggle("muted", !gateOn);
+            cell.classList.remove("tied");
+            barEl.style.height = `${Math.max(4, Math.round(st.pitch * 26))}px`;
+          });
+        } else {
+          const vals = getArpValues();
+          const { pattern } = buildArpSequence(vals);
+          cells.forEach(cell => {
+            const idx = Number(cell.dataset.step);
+            const step = pattern[idx % vals.stepLen];
+            const barEl = cell.firstElementChild;
+            cell.classList.toggle("muted", step.isRest);
+            cell.classList.toggle("tied", !step.isRest && step.isTie);
+            barEl.style.height = `${Math.max(4, Math.round(step.normPitch * 26))}px`;
+          });
+          updateArpChordReadout();
+        }
       }
 
       function updateMatrixPlayhead(activeIdx) {
@@ -3531,6 +4056,41 @@
         });
       }
 
+      function applySeqModeUI() {
+        const isArp = state.seqMode === "arp";
+        document.getElementById("seqNavTab").textContent = isArp ? "01 ARP" : "01 TURING";
+        document.getElementById("reseedBtn").textContent = isArp ? "RAND NOTES" : "RESEED";
+        document.getElementById("seqPage").classList.toggle("scroll-flow", isArp);
+        document.getElementById("turingPanel").classList.toggle("hidden", isArp);
+        document.getElementById("arpPanel").classList.toggle("hidden", !isArp);
+        document.getElementById("arpChordBar").classList.toggle("visible", isArp);
+
+        document.querySelectorAll("[data-seq-mode]").forEach(btn => {
+          btn.classList.toggle("active", btn.dataset.seqMode === state.seqMode);
+        });
+      }
+
+      function setSeqMode(mode) {
+        if (mode !== "turing" && mode !== "arp") return;
+        if (state.seqMode === mode) return;
+        state.seqMode = mode;
+        arpHeldChainRemaining = 0;
+
+        const validArpIds = new Set(ARP_PARAMS.map(p => `arp:${p.id}`));
+        const validSynthIds = new Set(getCurrentEngine().params.map(p => p.id));
+        state.mods.forEach(m => {
+          if (m.target === "none" || validSynthIds.has(m.target)) return;
+          if (mode === "turing" && m.target === "gateDensity") return;
+          if (mode === "arp" && validArpIds.has(m.target)) return;
+          m.target = "none";
+        });
+
+        applySeqModeUI();
+        buildModulators();
+        renderMatrix();
+        document.getElementById("seqPage").scrollTop = 0;
+      }
+
       function buildScaleSelect() {
         const sel = document.getElementById("scaleSelect");
         SCALES.forEach((sc, i) => {
@@ -3542,7 +4102,49 @@
         sel.value = state.scaleIndex;
         sel.addEventListener("change", () => {
           state.scaleIndex = Number(sel.value);
+          if (state.seqMode === "arp") renderMatrix();
         });
+      }
+
+      function buildArpDirSelect() {
+        const sel = document.getElementById("arpDirSelect");
+        sel.innerHTML = "";
+        ARP_DIRS.forEach(d => {
+          const opt = document.createElement("option");
+          opt.value = d.id;
+          opt.textContent = d.name;
+          sel.appendChild(opt);
+        });
+        sel.value = state.arp.dir;
+        sel.addEventListener("change", () => {
+          state.arp.dir = sel.value;
+          renderMatrix();
+        });
+      }
+
+      function buildArpUI() {
+        const container = document.getElementById("arpSliders");
+        container.innerHTML = "";
+        ARP_PARAMS.forEach(p => {
+          const centerMark = p.bipolarMark ? `<div class="slider-center-mark"></div>` : "";
+          container.insertAdjacentHTML("beforeend", `
+            <div class="slider-block">
+              <div class="slider-header">
+                <span class="label-txt">${p.label}</span>
+                <span class="slider-val" id="val-arp-${p.id}">${p.fmt(p.val)}</span>
+              </div>
+              <div class="slider-track" data-slider="arp-${p.id}">
+                <div class="slider-rail">
+                  ${centerMark}
+                  <div class="slider-fill" style="width:${p.val * 100}%"></div>
+                  <div class="slider-mod-dot" id="mod-dot-arp-${p.id}"></div>
+                  <div class="slider-thumb" style="left:${p.val * 100}%"></div>
+                </div>
+              </div>
+            </div>
+          `);
+        });
+        updateArpChordReadout();
       }
 
       function buildEngineSelect() {
@@ -3565,7 +4167,11 @@
         state.engineId = newId;
         silenceInactiveEngines();
 
-        const validIds = new Set(["none", "gateDensity", ...getCurrentEngine().params.map(p => p.id)]);
+        const validIds = new Set([
+          "none",
+          ...(state.seqMode === "turing" ? ["gateDensity"] : ARP_PARAMS.map(p => `arp:${p.id}`)),
+          ...getCurrentEngine().params.map(p => p.id)
+        ]);
         state.mods.forEach(m => {
           if (!validIds.has(m.target)) m.target = "none";
         });
@@ -3632,6 +4238,10 @@
         const eng = getCurrentEngine();
         list.innerHTML = "";
 
+        const seqOpts = state.seqMode === "turing"
+          ? `<option value="gateDensity">GATE DENSITY</option>`
+          : ARP_PARAMS.map(p => `<option value="arp:${p.id}">ARP: ${p.label.toUpperCase()}</option>`).join("");
+
         state.mods.forEach((mod, i) => {
           const card = document.createElement("div");
           card.className = "mod-card";
@@ -3645,10 +4255,10 @@
           ).join("");
 
           const targetOpts =
-            `<option value="none" ${mod.target === "none" ? "selected" : ""}>NONE</option>` +
-            `<option value="gateDensity" ${mod.target === "gateDensity" ? "selected" : ""}>GATE DENSITY</option>` +
+            `<option value="none">NONE</option>` +
+            seqOpts +
             eng.params.map(p =>
-              `<option value="${p.id}" ${mod.target === p.id ? "selected" : ""}>${p.label.toUpperCase()}</option>`
+              `<option value="${p.id}">${p.label.toUpperCase()}</option>`
             ).join("");
 
           const normAmt = (mod.amount + 1) / 2;
@@ -3686,6 +4296,9 @@
             </div>
           `;
           list.appendChild(card);
+
+          const targetSel = card.querySelector(`[data-mod-target="${i}"]`);
+          targetSel.value = mod.target;
 
           const tr = card.querySelector(`[data-slider="mod-${i}"]`);
           setSliderVisual(tr, normAmt);
@@ -3749,6 +4362,21 @@
           layer.gain = norm;
           document.getElementById("val-layer-gain").textContent = `${Math.round(norm * 100)}%`;
           syncLayerGain();
+        } else if (id === "layer-drift") {
+          const raw = (norm * 2 - 1) * 0.06;
+          layer.phaseDrift = Math.abs(raw) < 0.0015 ? 0 : raw;
+          document.getElementById("val-layer-drift").textContent =
+            `${layer.phaseDrift > 0 ? "+" : ""}${(layer.phaseDrift * 100).toFixed(1)}%`;
+          syncLayerPlaybackRate();
+          updateLayerUI();
+        } else if (id.startsWith("arp-")) {
+          const aid = id.slice(4);
+          const p = ARP_PARAMS.find(s => s.id === aid);
+          if (p) {
+            p.val = norm;
+            document.getElementById(`val-arp-${p.id}`).textContent = p.fmt(norm);
+            if (state.seqMode === "arp") renderMatrix();
+          }
         } else if (id.startsWith("syn-")) {
           const pid = id.slice(4);
           const p = getCurrentEngine().params.find(s => s.id === pid);
@@ -3772,10 +4400,11 @@
           track.dataset.bound = "1";
           const id = track.dataset.slider;
 
-          if (id === "tm-tempo")   setSliderVisual(track, (state.tempo - 40) / 180);
-          if (id === "tm-drift")   setSliderVisual(track, state.drift);
-          if (id === "tm-gate")    setSliderVisual(track, state.gateDensity);
-          if (id === "layer-gain") setSliderVisual(track, layer.gain);
+          if (id === "tm-tempo")    setSliderVisual(track, (state.tempo - 40) / 180);
+          if (id === "tm-drift")    setSliderVisual(track, state.drift);
+          if (id === "tm-gate")     setSliderVisual(track, state.gateDensity);
+          if (id === "layer-gain")  setSliderVisual(track, layer.gain);
+          if (id === "layer-drift") setSliderVisual(track, (layer.phaseDrift / 0.06 + 1) / 2);
 
           const handleMove = (clientX) => {
             const rect = track.getBoundingClientRect();
@@ -3801,7 +4430,7 @@
       }
 
       /* =========================================================
-         10. TOP-TAB PAGE NAVIGATION (NO SWIPE)
+         10. TOP-TAB PAGE NAVIGATION
       ========================================================= */
       const pagesEl = document.getElementById("pages");
       const navTabs = document.querySelectorAll(".nav-tab");
@@ -3821,8 +4450,44 @@
       ========================================================= */
       document.getElementById("playBtn").addEventListener("click", toggleRun);
 
+      document.querySelectorAll("[data-seq-mode]").forEach(btn => {
+        btn.addEventListener("click", () => setSeqMode(btn.dataset.seqMode));
+      });
+
       document.getElementById("reseedBtn").addEventListener("click", () => {
-        initSteps();
+        if (state.seqMode === "turing") {
+          initSteps();
+        } else {
+          initArpSeeds();
+        }
+        renderMatrix();
+      });
+
+      document.getElementById("randomizeArpBtn").addEventListener("click", () => {
+        state.arp.dir = ARP_DIRS[Math.floor(Math.random() * ARP_DIRS.length)].id;
+        document.getElementById("arpDirSelect").value = state.arp.dir;
+
+        ARP_PARAMS.forEach(p => {
+          let v = Math.random();
+          if (p.id === "noteCount") v = 0.15 + Math.random() * 0.70;
+          if (p.id === "octaves")   v = Math.random() * 0.85;
+          if (p.id === "stepLen")   v = 0.10 + Math.random() * 0.80;
+          if (p.id === "gateLen")   v = 0.15 + Math.random() * 0.75;
+          if (p.id === "swing")     v = Math.random() < 0.45 ? 0 : Math.random() * 0.65;
+          if (p.id === "rests")     v = Math.random() * 0.45;
+          if (p.id === "ties")      v = Math.random() * 0.45;
+          if (p.id === "prob")      v = 0.55 + Math.random() * 0.45;
+          if (p.id === "octShift")  v = 0.25 + Math.random() * 0.50;
+          if (p.id === "octJump")   v = Math.random() * 0.55;
+          p.val = v;
+
+          const track = document.querySelector(`[data-slider="arp-${p.id}"]`);
+          if (track) setSliderVisual(track, v);
+          const lbl = document.getElementById(`val-arp-${p.id}`);
+          if (lbl) lbl.textContent = p.fmt(v);
+        });
+
+        initArpSeeds();
         renderMatrix();
       });
 
@@ -3881,12 +4546,27 @@
       document.getElementById("layerToggleBtn").addEventListener("click", toggleLayerEnabled);
       document.getElementById("layerClearBtn").addEventListener("click", clearLayer);
 
+      document.querySelectorAll("[data-layer-mode]").forEach(btn => {
+        btn.addEventListener("click", () => setLayerMode(btn.dataset.layerMode));
+      });
+
+      document.getElementById("layerDriftZeroBtn").addEventListener("click", () => {
+        layer.phaseDrift = 0;
+        document.getElementById("val-layer-drift").textContent = "0.0%";
+        setSliderVisual(document.querySelector('[data-slider="layer-drift"]'), 0.5);
+        syncLayerPlaybackRate();
+        updateLayerUI();
+      });
+
       const supMime = pickSupportedMime();
       document.getElementById("recStatus").textContent =
         supMime ? `READY · ${supMime.includes("webm") ? "WEBM" : "MP4"}` : "NO RECORDER";
 
       buildMatrix();
       buildScaleSelect();
+      buildArpDirSelect();
+      buildArpUI();
+      applySeqModeUI();
       buildEngineSelect();
       buildSynthUI();
       buildModulators();
