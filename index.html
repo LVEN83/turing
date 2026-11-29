@@ -524,6 +524,7 @@
       height: 1px;
       background: var(--line-strong);
       position: relative;
+      pointer-events: none;
     }
 
     .slider-fill {
@@ -1555,7 +1556,7 @@
         arpStepCounter: 0,
         masterStep: 0,
         masterBarTotal: 0,
-        capLen: "free", // "free" | "1" | "2" | "4" | "8" | "16"
+        capLen: "free",
         delayDiv: 0.75,
         steps: [],
         arp: {
@@ -1588,7 +1589,7 @@
         bars: 0,
         isFreeLen: true,
         recBpm: 118,
-        mode: "phase", // "lock" | "phase"
+        mode: "phase",
         phaseDrift: 0,
         gain: 0.85,
         tilt: 0.50,
@@ -1632,6 +1633,329 @@
 
       initSteps();
       initArpSeeds();
+
+      /* =========================================================
+         1B. AUTO-SAVE SESSION & INDEXEDDB BUFFER PERSISTENCE
+      ========================================================= */
+      const SESSION_KEY = "minimal_01_05_session_v1";
+      const IDB_NAME = "minimal_01_05_audio_v1";
+      const IDB_STORE = "buffers";
+      let saveSessionTimer = null;
+
+      function openAudioDB() {
+        return new Promise((resolve, reject) => {
+          if (!window.indexedDB) { reject(new Error("No IDB")); return; }
+          const req = indexedDB.open(IDB_NAME, 1);
+          req.onupgradeneeded = () => {
+            const db = req.result;
+            if (!db.objectStoreNames.contains(IDB_STORE)) {
+              db.createObjectStore(IDB_STORE);
+            }
+          };
+          req.onsuccess = () => resolve(req.result);
+          req.onerror = () => reject(req.error);
+        });
+      }
+
+      async function saveBufferToIDB(key, audioBuf) {
+        if (!audioBuf) return;
+        try {
+          const db = await openAudioDB();
+          let channels, sampleRate;
+          if (audioBuf._pendingChannels) {
+            channels = audioBuf._pendingChannels;
+            sampleRate = audioBuf.sampleRate;
+          } else {
+            sampleRate = audioBuf.sampleRate;
+            channels = [];
+            for (let c = 0; c < audioBuf.numberOfChannels; c++) {
+              channels.push(new Float32Array(audioBuf.getChannelData(c)));
+            }
+          }
+          await new Promise((resolve, reject) => {
+            const tx = db.transaction(IDB_STORE, "readwrite");
+            tx.objectStore(IDB_STORE).put({ channels, sampleRate }, key);
+            tx.oncomplete = resolve;
+            tx.onerror = () => reject(tx.error);
+          });
+          db.close();
+        } catch (e) {}
+      }
+
+      async function deleteBufferFromIDB(key) {
+        try {
+          const db = await openAudioDB();
+          await new Promise((resolve, reject) => {
+            const tx = db.transaction(IDB_STORE, "readwrite");
+            tx.objectStore(IDB_STORE).delete(key);
+            tx.oncomplete = resolve;
+            tx.onerror = () => reject(tx.error);
+          });
+          db.close();
+        } catch (e) {}
+      }
+
+      async function loadBufferFromIDB(key) {
+        try {
+          const db = await openAudioDB();
+          const data = await new Promise((resolve, reject) => {
+            const tx = db.transaction(IDB_STORE, "readonly");
+            const req = tx.objectStore(IDB_STORE).get(key);
+            req.onsuccess = () => resolve(req.result || null);
+            req.onerror = () => reject(req.error);
+          });
+          db.close();
+          if (!data || !data.channels || !data.channels.length) return null;
+          return makeAudioBufferFromChannels(data.channels, data.sampleRate);
+        } catch (e) {
+          return null;
+        }
+      }
+
+      function makeAudioBufferFromChannels(channels, sampleRate) {
+        if (!channels || !channels.length || !channels[0].length) return null;
+        const len = channels[0].length;
+        if (ctx) {
+          const buf = ctx.createBuffer(channels.length, len, sampleRate);
+          for (let c = 0; c < channels.length; c++) {
+            buf.getChannelData(c).set(channels[c]);
+          }
+          return buf;
+        }
+        if (typeof AudioBuffer === "function") {
+          try {
+            const buf = new AudioBuffer({ length: len, numberOfChannels: channels.length, sampleRate });
+            for (let c = 0; c < channels.length; c++) {
+              buf.copyToChannel(channels[c], c);
+            }
+            return buf;
+          } catch (e) {}
+        }
+        return {
+          _pendingChannels: channels,
+          sampleRate,
+          duration: len / sampleRate,
+          length: len,
+          numberOfChannels: channels.length
+        };
+      }
+
+      function materializePendingBuffer(buf) {
+        if (!buf || !buf._pendingChannels || !ctx) return buf;
+        const real = ctx.createBuffer(buf._pendingChannels.length, buf.length, buf.sampleRate);
+        for (let c = 0; c < buf._pendingChannels.length; c++) {
+          real.getChannelData(c).set(buf._pendingChannels[c]);
+        }
+        return real;
+      }
+
+      function saveSessionState() {
+        try {
+          const engineParams = {};
+          ENGINE_ORDER.forEach(eid => {
+            engineParams[eid] = {};
+            ENGINES[eid].params.forEach(p => { engineParams[eid][p.id] = p.val; });
+          });
+
+          const arpParams = {};
+          ARP_PARAMS.forEach(p => { arpParams[p.id] = p.val; });
+
+          const fxParams = {};
+          FX_PARAMS.forEach(f => { fxParams[f.id] = f.val; });
+
+          const payload = {
+            page: state.page,
+            seqMode: state.seqMode,
+            engineId: state.engineId,
+            tempo: state.tempo,
+            tmRate: state.tmRate,
+            drift: state.drift,
+            gateDensity: state.gateDensity,
+            scaleIndex: state.scaleIndex,
+            capLen: state.capLen,
+            delayDiv: state.delayDiv,
+            steps: state.steps.map(s => ({ pitch: s.pitch, gateVal: s.gateVal })),
+            arp: {
+              dir: state.arp.dir,
+              seedDegrees: [...state.arp.seedDegrees],
+              stepSeeds: state.arp.stepSeeds.map(s => ({ ...s })),
+              params: arpParams
+            },
+            engineParams,
+            fxParams,
+            mods: state.mods.map(m => ({
+              wave: m.wave,
+              divIndex: m.divIndex,
+              target: m.target,
+              amount: m.amount
+            })),
+            liveChan: { ...liveChan },
+            tracksMeta: tracks.map(tr => ({
+              hasAudio: Boolean(tr.buffer),
+              label: tr.label,
+              bars: tr.bars,
+              isFreeLen: tr.isFreeLen,
+              recBpm: tr.recBpm,
+              mode: tr.mode,
+              phaseDrift: tr.phaseDrift,
+              gain: tr.gain,
+              tilt: tr.tilt,
+              send: tr.send,
+              muted: tr.muted,
+              solo: tr.solo
+            }))
+          };
+          localStorage.setItem(SESSION_KEY, JSON.stringify(payload));
+        } catch (e) {}
+      }
+
+      function scheduleSessionSave() {
+        clearTimeout(saveSessionTimer);
+        saveSessionTimer = setTimeout(saveSessionState, 220);
+      }
+
+      function restoreSessionState() {
+        try {
+          const raw = localStorage.getItem(SESSION_KEY);
+          if (!raw) return;
+          const p = JSON.parse(raw);
+          if (!p || typeof p !== "object") return;
+
+          if (typeof p.page === "number") state.page = Math.max(0, Math.min(4, p.page));
+          state.seqMode = p.seqMode === "arp" ? "arp" : "turing";
+          if (ENGINES[p.engineId]) state.engineId = p.engineId;
+          if (Number.isFinite(p.tempo)) state.tempo = Math.max(40, Math.min(220, Math.round(p.tempo)));
+          if ([0.5, 1, 2].includes(p.tmRate)) state.tmRate = p.tmRate;
+          if (Number.isFinite(p.drift)) state.drift = Math.max(0, Math.min(1, p.drift));
+          if (Number.isFinite(p.gateDensity)) state.gateDensity = Math.max(0, Math.min(1, p.gateDensity));
+          if (Number.isFinite(p.scaleIndex) && SCALES[p.scaleIndex]) state.scaleIndex = p.scaleIndex;
+          if (p.capLen) state.capLen = String(p.capLen);
+          if (Number.isFinite(p.delayDiv)) state.delayDiv = p.delayDiv;
+
+          if (Array.isArray(p.steps) && p.steps.length === 64) {
+            state.steps = p.steps.map(s => ({
+              pitch: Number.isFinite(s.pitch) ? Math.max(0, Math.min(1, s.pitch)) : Math.random(),
+              gateVal: Number.isFinite(s.gateVal) ? Math.max(0, Math.min(1, s.gateVal)) : Math.random()
+            }));
+          }
+
+          if (p.arp) {
+            if (ARP_DIRS.some(d => d.id === p.arp.dir)) state.arp.dir = p.arp.dir;
+            if (Array.isArray(p.arp.seedDegrees) && p.arp.seedDegrees.length) {
+              state.arp.seedDegrees = p.arp.seedDegrees.map(v => Number.isFinite(v) ? v : Math.random());
+            }
+            if (Array.isArray(p.arp.stepSeeds) && p.arp.stepSeeds.length === 64) {
+              state.arp.stepSeeds = p.arp.stepSeeds.map(s => ({ ...s }));
+            }
+            if (p.arp.params) {
+              ARP_PARAMS.forEach(ap => {
+                if (Number.isFinite(p.arp.params[ap.id])) {
+                  ap.val = Math.max(0, Math.min(1, p.arp.params[ap.id]));
+                }
+              });
+            }
+          }
+
+          if (p.engineParams) {
+            ENGINE_ORDER.forEach(eid => {
+              if (!p.engineParams[eid]) return;
+              ENGINES[eid].params.forEach(param => {
+                const val = p.engineParams[eid][param.id];
+                if (Number.isFinite(val)) param.val = Math.max(0, Math.min(1, val));
+              });
+            });
+          }
+
+          if (p.fxParams) {
+            FX_PARAMS.forEach(f => {
+              const val = p.fxParams[f.id];
+              if (Number.isFinite(val)) f.val = Math.max(0, Math.min(1, val));
+            });
+          }
+
+          if (Array.isArray(p.mods) && p.mods.length === 4) {
+            p.mods.forEach((m, i) => {
+              state.mods[i].wave = WAVEFORMS.includes(m.wave) ? m.wave : "SIN";
+              state.mods[i].divIndex = Number.isFinite(m.divIndex) ? Math.max(0, Math.min(DIVISIONS.length - 1, m.divIndex)) : 3;
+              state.mods[i].target = typeof m.target === "string" ? m.target : "none";
+              state.mods[i].amount = Number.isFinite(m.amount) ? Math.max(-1, Math.min(1, m.amount)) : 0;
+            });
+          }
+
+          if (p.liveChan) {
+            if (Number.isFinite(p.liveChan.gain)) liveChan.gain = p.liveChan.gain;
+            if (Number.isFinite(p.liveChan.tilt)) liveChan.tilt = p.liveChan.tilt;
+            if (Number.isFinite(p.liveChan.send)) liveChan.send = p.liveChan.send;
+            liveChan.muted = Boolean(p.liveChan.muted);
+            liveChan.solo = Boolean(p.liveChan.solo);
+          }
+
+          if (Array.isArray(p.tracksMeta) && p.tracksMeta.length === 4) {
+            p.tracksMeta.forEach((tm, i) => {
+              const tr = tracks[i];
+              tr._expectAudio = Boolean(tm.hasAudio);
+              tr.label = tm.label || "";
+              tr.bars = tm.bars || 0;
+              tr.isFreeLen = tm.isFreeLen !== false;
+              tr.recBpm = tm.recBpm || 118;
+              tr.mode = tm.mode === "lock" && !tr.isFreeLen ? "lock" : "phase";
+              tr.phaseDrift = Number.isFinite(tm.phaseDrift) ? tm.phaseDrift : 0;
+              tr.gain = Number.isFinite(tm.gain) ? tm.gain : 0.85;
+              tr.tilt = Number.isFinite(tm.tilt) ? tm.tilt : 0.50;
+              tr.send = Number.isFinite(tm.send) ? tm.send : 0.20;
+              tr.muted = Boolean(tm.muted);
+              tr.solo = Boolean(tm.solo);
+            });
+          }
+        } catch (e) {}
+      }
+
+      async function restoreAudioBuffersFromIDB() {
+        const gBuf = await loadBufferFromIDB("granular");
+        if (gBuf) {
+          granularBuffer = gBuf;
+          if (gBuf._pendingChannels) {
+            const ch0 = gBuf._pendingChannels[0];
+            const bins = granularPeaks.length;
+            const step = Math.max(1, Math.floor(ch0.length / bins));
+            for (let i = 0; i < bins; i++) {
+              let max = 0;
+              const start = i * step;
+              const end = Math.min(ch0.length, start + step);
+              for (let j = start; j < end; j++) {
+                const v = Math.abs(ch0[j]);
+                if (v > max) max = v;
+              }
+              granularPeaks[i] = max;
+            }
+          } else {
+            computePeaks(gBuf);
+          }
+          if (state.engineId === "granular") drawGranularCanvas(performance.now());
+        }
+
+        let anyTrackRestored = false;
+        for (let i = 0; i < 4; i++) {
+          const tr = tracks[i];
+          if (!tr._expectAudio) continue;
+          const tBuf = await loadBufferFromIDB(`track-${i}`);
+          if (tBuf) {
+            tr.buffer = tBuf;
+            anyTrackRestored = true;
+          } else {
+            tr.bars = 0;
+            tr.isFreeLen = true;
+            tr.label = "";
+          }
+          delete tr._expectAudio;
+        }
+
+        if (anyTrackRestored) {
+          updateMixPill();
+          renderMixerTracks();
+          if (ctx) syncAllMixerChannels(ctx.currentTime);
+        }
+      }
 
       function getCurrentEngine() {
         return ENGINES[state.engineId];
@@ -1781,7 +2105,7 @@
       }
 
       /* =========================================================
-         2. AUDIO GRAPH (ISOLATED STEMS + 4-TRACK MIXER + FX)
+         2. AUDIO GRAPH + AUDIOWORKLET (ZERO FEEDBACK, ZERO IDLE POP)
       ========================================================= */
       let ctx = null;
       let master = null;
@@ -1799,8 +2123,8 @@
 
       let ringsVoices = [];
 
-      // Isolated live synth stem PCM capture
       let stemSyncGate = null;
+      let stemTapControl = { setActive: () => {} };
       let stemCapture = {
         active: false,
         chunksL: [],
@@ -1808,8 +2132,8 @@
         chunksSync: []
       };
 
-      // Master mix PCM capture (for WAV & MP4 export)
       let masterSyncGate = null;
+      let masterTapControl = { setActive: () => {} };
       let masterCapture = {
         active: false,
         chunksL: [],
@@ -1817,8 +2141,148 @@
         chunksSync: []
       };
 
-      let lastRecordedStem = null;   // { buffer, bars, isFreeLen, bpm, label }
-      let lastRecordedMaster = null; // { buffer, durSec, bpm }
+      let lastRecordedStem = null;
+      let lastRecordedMaster = null;
+      let workletReadyPromise = Promise.resolve();
+      let lastSentCrushAmt = -1;
+      let lastSentStutState = { wantStut: false, loopLen: 4096 };
+
+      const WORKLET_CODE = `
+class LofiCrushProcessor extends AudioWorkletProcessor {
+  constructor() {
+    super();
+    this.amt = 0;
+    this.holdCounter = 0;
+    this.holdL = 0;
+    this.holdR = 0;
+    this.port.onmessage = (e) => {
+      if (typeof e.data.amt === "number") this.amt = e.data.amt;
+    };
+  }
+  process(inputs, outputs) {
+    const inp = inputs[0];
+    const out = outputs[0];
+    if (!out || out.length === 0) return true;
+    const outL = out[0];
+    const outR = out[1] || out[0];
+    const inL = inp && inp[0] ? inp[0] : null;
+    const inR = inp && inp[1] ? inp[1] : inL;
+    if (!inL) {
+      outL.fill(0);
+      if (out[1]) outR.fill(0);
+      return true;
+    }
+    const amt = this.amt;
+    if (amt <= 0.01) {
+      outL.set(inL);
+      if (out[1]) outR.set(inR);
+      return true;
+    }
+    const holdSamples = Math.max(1, Math.round(1 + amt * 16));
+    const steps = Math.max(6, Math.round(64 - amt * 54));
+    for (let i = 0; i < outL.length; i++) {
+      if (this.holdCounter <= 0) {
+        this.holdL = Math.round(inL[i] * steps) / steps;
+        this.holdR = Math.round(inR[i] * steps) / steps;
+        this.holdCounter = holdSamples;
+      }
+      this.holdCounter--;
+      outL[i] = this.holdL;
+      if (out[1]) outR[i] = this.holdR;
+    }
+    return true;
+  }
+}
+
+class StutLoopProcessor extends AudioWorkletProcessor {
+  constructor() {
+    super();
+    this.maxSamples = Math.ceil(sampleRate * 1.5);
+    this.bufL = new Float32Array(this.maxSamples);
+    this.bufR = new Float32Array(this.maxSamples);
+    this.writePos = 0;
+    this.frozen = false;
+    this.readPos = 0;
+    this.loopLen = 4096;
+    this.wantStut = false;
+    this.targetLoopLen = 4096;
+    this.port.onmessage = (e) => {
+      if (typeof e.data.wantStut === "boolean") this.wantStut = e.data.wantStut;
+      if (typeof e.data.loopLen === "number") {
+        this.targetLoopLen = Math.max(256, Math.min(this.maxSamples - 1, e.data.loopLen | 0));
+      }
+    };
+  }
+  process(inputs, outputs) {
+    const inp = inputs[0];
+    const out = outputs[0];
+    if (!out || out.length === 0) return true;
+    const outL = out[0];
+    const outR = out[1] || out[0];
+    const inL = inp && inp[0] ? inp[0] : null;
+    const inR = inp && inp[1] ? inp[1] : inL;
+    if (!inL) {
+      outL.fill(0);
+      if (out[1]) outR.fill(0);
+      return true;
+    }
+    if (this.wantStut && !this.frozen) {
+      this.loopLen = this.targetLoopLen;
+      this.readPos = 0;
+      this.frozen = true;
+    } else if (!this.wantStut) {
+      this.frozen = false;
+    }
+    const maxS = this.maxSamples;
+    if (!this.frozen) {
+      for (let i = 0; i < outL.length; i++) {
+        const sL = inL[i];
+        const sR = inR[i];
+        this.bufL[this.writePos] = sL;
+        this.bufR[this.writePos] = sR;
+        this.writePos = (this.writePos + 1) % maxS;
+        outL[i] = sL;
+        if (out[1]) outR[i] = sR;
+      }
+    } else {
+      const len = this.loopLen;
+      const startIdx = (this.writePos - len + maxS) % maxS;
+      for (let i = 0; i < outL.length; i++) {
+        const idx = (startIdx + this.readPos) % maxS;
+        const fade = Math.min(1, this.readPos / 64, (len - 1 - this.readPos) / 64);
+        outL[i] = this.bufL[idx] * fade;
+        if (out[1]) outR[i] = this.bufR[idx] * fade;
+        this.readPos = (this.readPos + 1) % len;
+      }
+    }
+    return true;
+  }
+}
+
+class PcmTapProcessor extends AudioWorkletProcessor {
+  constructor() {
+    super();
+    this.active = false;
+    this.port.onmessage = (e) => {
+      if (typeof e.data.active === "boolean") this.active = e.data.active;
+    };
+  }
+  process(inputs) {
+    if (!this.active) return true;
+    const inp = inputs[0];
+    if (!inp || !inp[0]) return true;
+    const l = new Float32Array(inp[0]);
+    const r = inp[1] ? new Float32Array(inp[1]) : new Float32Array(inp[0]);
+    const s = inp[2] ? new Float32Array(inp[2]) : new Float32Array(l.length);
+    this.port.postMessage({ l, r, s }, [l.buffer, r.buffer, s.buffer]);
+    return true;
+  }
+}
+
+registerProcessor("lofi-crush-processor", LofiCrushProcessor);
+registerProcessor("stut-loop-processor", StutLoopProcessor);
+registerProcessor("pcm-tap-processor", PcmTapProcessor);
+`;
 
       function recordFreqChange(freq, time) {
         lastNoteFreq = freq;
@@ -1860,6 +2324,16 @@
         for (let i = 0; i < samples; i++) {
           const x = (i * 2) / (samples - 1) - 1;
           curve[i] = Math.tanh(x * drive) / norm;
+        }
+        return curve;
+      }
+
+      // Unity small-signal slope (<= 1.0 everywhere) so feedback loops can NEVER self-amplify
+      function makeUnitySatCurve(samples = 1024) {
+        const curve = new Float32Array(samples);
+        for (let i = 0; i < samples; i++) {
+          const x = (i * 2) / (samples - 1) - 1;
+          curve[i] = Math.tanh(x);
         }
         return curve;
       }
@@ -1947,6 +2421,7 @@
 
         granularBuffer = buf;
         computePeaks(buf);
+        saveBufferToIDB("granular", buf);
       }
 
       function applyTiltToFilters(lp, hp, tilt, time) {
@@ -1998,7 +2473,7 @@
       }
 
       function buildPerformanceFxChain(dryBus, fxSendBus, destOut) {
-        // 1. Tempo-Synced Dub Tape Delay (Stereo Ping-ish Tape Echo)
+        // 1. Tempo-Synced Dub Tape Delay (unity-slope saturation in loop -> never self-oscillates)
         const delayIn = ctx.createGain();
         const delayNode = ctx.createDelay(2.5);
         delayNode.delayTime.value = (60 / state.tempo) * state.delayDiv;
@@ -2009,7 +2484,7 @@
         delayHp.type = "highpass";
         delayHp.frequency.value = 130;
         const delaySat = ctx.createWaveShaper();
-        delaySat.curve = makeSoftClipCurve(1.15, 1024);
+        delaySat.curve = makeUnitySatCurve(1024);
         const delayFb = ctx.createGain();
         delayFb.gain.value = 0.35;
         const delayWet = ctx.createGain();
@@ -2024,33 +2499,37 @@
         delayFb.connect(delayNode);
         delaySat.connect(delayWet);
 
-        // 2. Algorithmic 4-Tap Diffused Space Reverb
-        const revIn = ctx.createGain();
-        const revTimes = [0.029, 0.037, 0.047, 0.059];
-        const revDelays = revTimes.map(dt => {
-          const d = ctx.createDelay(0.2);
-          d.delayTime.value = dt;
-          return d;
-        });
-        const revDamp = ctx.createBiquadFilter();
-        revDamp.type = "lowpass";
-        revDamp.frequency.value = 3400;
-        const revFb = ctx.createGain();
-        revFb.gain.value = 0.52;
+        // 2. Stable 4-Tap Parallel Comb Space Reverb (each tap loops ONLY into itself, gain strictly < 1.0)
+        const revHp = ctx.createBiquadFilter();
+        revHp.type = "highpass";
+        revHp.frequency.value = 160;
+        const revTimes = [0.0297, 0.0371, 0.0453, 0.0569];
+        const revFbGains = [];
         const revMerger = ctx.createChannelMerger(2);
         const revWet = ctx.createGain();
         revWet.gain.value = 0.18;
 
-        fxSendBus.connect(revIn);
-        revDelays.forEach((d, idx) => {
-          const nextD = revDelays[(idx + 1) % revDelays.length];
-          revIn.connect(d);
-          d.connect(revDamp);
-          d.connect(revMerger, 0, idx % 2);
+        fxSendBus.connect(revHp);
+        revTimes.forEach((dt, idx) => {
+          const d = ctx.createDelay(0.2);
+          d.delayTime.value = dt;
+          const lp = ctx.createBiquadFilter();
+          lp.type = "lowpass";
+          lp.frequency.value = 3400 - idx * 250;
+          const fb = ctx.createGain();
+          fb.gain.value = 0.50;
+
+          revHp.connect(d);
+          d.connect(lp);
+          lp.connect(fb);
+          fb.connect(d);
+
+          const outG = ctx.createGain();
+          outG.gain.value = 0.42;
+          lp.connect(outG);
+          outG.connect(revMerger, 0, idx % 2);
+          revFbGains.push(fb);
         });
-        revDamp.connect(revFb);
-        revFb.connect(revDelays[0]);
-        revFb.connect(revDelays[2]);
         revMerger.connect(revWet);
 
         // 3. Sum Dry + FX Returns
@@ -2079,18 +2558,70 @@
         tapeShape.connect(tapeWet);
         tapeWet.connect(tapeSum);
 
-        // 5. Lo-Fi Sample-Rate + Bit Crusher (parallel dry/wet)
+        // 5. Lo-Fi Crush + Stutter Nodes (pass-through placeholders upgraded to AudioWorklet, or ScriptProcessor fallback)
         const crushDry = ctx.createGain();
         crushDry.gain.value = 1.0;
+        const crushIn = ctx.createGain();
+        crushIn.gain.value = 1.0;
         const crushWet = ctx.createGain();
         crushWet.gain.value = 0.0;
         const crushTone = ctx.createBiquadFilter();
         crushTone.type = "lowpass";
         crushTone.frequency.value = 4800;
 
+        const crushSum = ctx.createGain();
+        tapeSum.connect(crushDry);
+        crushDry.connect(crushSum);
+        tapeSum.connect(crushIn);
+        crushTone.connect(crushWet);
+        crushWet.connect(crushSum);
+
+        const stutIn = ctx.createGain();
+        stutIn.gain.value = 1.0;
+        const stutOut = ctx.createGain();
+        stutOut.gain.value = 1.0;
+        crushSum.connect(stutIn);
+        stutIn.connect(stutOut);
+
+        // 6. DJ Bipolar Filter (cascaded LP + HP)
+        const djLp = ctx.createBiquadFilter();
+        djLp.type = "lowpass";
+        djLp.frequency.value = 18500;
+        djLp.Q.value = 0.7;
+
+        const djHp = ctx.createBiquadFilter();
+        djHp.type = "highpass";
+        djHp.frequency.value = 20;
+        djHp.Q.value = 0.7;
+
+        // 7. Beat Pump Sidechain Gain
+        const pumpGain = ctx.createGain();
+        pumpGain.gain.value = 1.0;
+
+        stutOut.connect(djLp);
+        djLp.connect(djHp);
+        djHp.connect(pumpGain);
+        pumpGain.connect(destOut);
+
+        fxNodes = {
+          delayNode, delayFb, delayWet,
+          revFbGains, revWet,
+          tapeDry, tapePre, tapeWet,
+          crushDry, crushIn, crushTone, crushWet,
+          stutIn, stutOut,
+          crushWorklet: null,
+          stutWorklet: null,
+          djLp, djHp, pumpGain
+        };
+      }
+
+      function attachFallbackScriptProcessors(stemMerger, mMerger) {
+        if (!ctx || !fxNodes) return;
+
+        // Fallback Lo-Fi Crush (2048 buffer)
         let holdCounter = 0;
         let holdL = 0, holdR = 0;
-        const crushProc = ctx.createScriptProcessor(1024, 2, 2);
+        const crushProc = ctx.createScriptProcessor(2048, 2, 2);
         crushProc.onaudioprocess = (e) => {
           const amt = getFxParam("lofiCrush");
           const inL = e.inputBuffer.getChannelData(0);
@@ -2115,31 +2646,20 @@
             outR[i] = holdR;
           }
         };
+        fxNodes.crushIn.connect(crushProc);
+        crushProc.connect(fxNodes.crushTone);
 
-        const crushSum = ctx.createGain();
-        tapeSum.connect(crushDry);
-        crushDry.connect(crushSum);
-        tapeSum.connect(crushProc);
-        crushProc.connect(crushTone);
-        crushTone.connect(crushWet);
-        crushWet.connect(crushSum);
-
-        // 6. Real-Time Punch-In Stutter Looper (1.2s stereo rolling ring buffer)
+        // Fallback Stutter Looper (2048 buffer instead of 512 to stop crackling)
         const maxStutSamples = Math.floor(ctx.sampleRate * 1.5);
         const stutBufL = new Float32Array(maxStutSamples);
         const stutBufR = new Float32Array(maxStutSamples);
-        let stutWrite = 0;
-        let stutFrozen = false;
-        let stutReadPos = 0;
-        let stutLoopLen = 4096;
-
-        const stutProc = ctx.createScriptProcessor(512, 2, 2);
+        let stutWrite = 0, stutFrozen = false, stutReadPos = 0, stutLoopLen = 4096;
+        const stutProc = ctx.createScriptProcessor(2048, 2, 2);
         stutProc.onaudioprocess = (e) => {
           const inL = e.inputBuffer.getChannelData(0);
           const inR = e.inputBuffer.getChannelData(1);
           const outL = e.outputBuffer.getChannelData(0);
           const outR = e.outputBuffer.getChannelData(1);
-
           const wantStut = punch.stut8 || punch.stut16;
           if (wantStut && !stutFrozen) {
             const div = punch.stut16 ? 0.25 : 0.5;
@@ -2150,10 +2670,8 @@
           } else if (!wantStut) {
             stutFrozen = false;
           }
-
           for (let i = 0; i < inL.length; i++) {
-            const sL = inL[i];
-            const sR = inR[i];
+            const sL = inL[i], sR = inR[i];
             if (!stutFrozen) {
               stutBufL[stutWrite] = sL;
               stutBufR[stutWrite] = sR;
@@ -2170,35 +2688,120 @@
             }
           }
         };
-        crushSum.connect(stutProc);
+        fxNodes.stutIn.connect(stutProc);
+        stutProc.connect(fxNodes.stutOut);
+        try { fxNodes.stutIn.disconnect(fxNodes.stutOut); } catch (e) {}
 
-        // 7. DJ Bipolar Filter (cascaded LP + HP)
-        const djLp = ctx.createBiquadFilter();
-        djLp.type = "lowpass";
-        djLp.frequency.value = 18500;
-        djLp.Q.value = 0.7;
-
-        const djHp = ctx.createBiquadFilter();
-        djHp.type = "highpass";
-        djHp.frequency.value = 20;
-        djHp.Q.value = 0.7;
-
-        // 8. Beat Pump Sidechain Gain
-        const pumpGain = ctx.createGain();
-        pumpGain.gain.value = 1.0;
-
-        stutProc.connect(djLp);
-        djLp.connect(djHp);
-        djHp.connect(pumpGain);
-        pumpGain.connect(destOut);
-
-        fxNodes = {
-          delayNode, delayFb, delayWet,
-          revFb, revWet,
-          tapeDry, tapePre, tapeWet,
-          crushDry, crushWet,
-          djLp, djHp, pumpGain
+        // Fallback PCM Taps (4096 buffer, zero allocations when idle)
+        const stemProc = ctx.createScriptProcessor(4096, 3, 1);
+        const stemSilent = ctx.createGain();
+        stemSilent.gain.value = 0;
+        stemMerger.connect(stemProc);
+        stemProc.connect(stemSilent);
+        stemSilent.connect(ctx.destination);
+        stemProc.onaudioprocess = (e) => {
+          if (!stemCapture.active) return;
+          const inBuf = e.inputBuffer;
+          stemCapture.chunksL.push(new Float32Array(inBuf.getChannelData(0)));
+          stemCapture.chunksR.push(new Float32Array(inBuf.getChannelData(1)));
+          stemCapture.chunksSync.push(new Float32Array(inBuf.getChannelData(2)));
         };
+
+        const mProc = ctx.createScriptProcessor(4096, 3, 1);
+        const mSilent = ctx.createGain();
+        mSilent.gain.value = 0;
+        mMerger.connect(mProc);
+        mProc.connect(mSilent);
+        mSilent.connect(ctx.destination);
+        mProc.onaudioprocess = (e) => {
+          if (!masterCapture.active) return;
+          const inBuf = e.inputBuffer;
+          masterCapture.chunksL.push(new Float32Array(inBuf.getChannelData(0)));
+          masterCapture.chunksR.push(new Float32Array(inBuf.getChannelData(1)));
+          masterCapture.chunksSync.push(new Float32Array(inBuf.getChannelData(2)));
+        };
+      }
+
+      async function setupAudioWorklets(stemMerger, mMerger) {
+        if (!ctx || !ctx.audioWorklet || typeof AudioWorkletNode === "undefined") {
+          attachFallbackScriptProcessors(stemMerger, mMerger);
+          return;
+        }
+        try {
+          const blob = new Blob([WORKLET_CODE], { type: "application/javascript" });
+          const url = URL.createObjectURL(blob);
+          await ctx.audioWorklet.addModule(url);
+          URL.revokeObjectURL(url);
+
+          const crushWorklet = new AudioWorkletNode(ctx, "lofi-crush-processor", {
+            numberOfInputs: 1,
+            numberOfOutputs: 1,
+            outputChannelCount: [2]
+          });
+          fxNodes.crushIn.connect(crushWorklet);
+          crushWorklet.connect(fxNodes.crushTone);
+          fxNodes.crushWorklet = crushWorklet;
+          lastSentCrushAmt = -1;
+
+          const stutWorklet = new AudioWorkletNode(ctx, "stut-loop-processor", {
+            numberOfInputs: 1,
+            numberOfOutputs: 1,
+            outputChannelCount: [2]
+          });
+          fxNodes.stutIn.connect(stutWorklet);
+          stutWorklet.connect(fxNodes.stutOut);
+          try { fxNodes.stutIn.disconnect(fxNodes.stutOut); } catch (e) {}
+          fxNodes.stutWorklet = stutWorklet;
+          lastSentStutState = { wantStut: false, loopLen: 4096 };
+
+          const stemTap = new AudioWorkletNode(ctx, "pcm-tap-processor", {
+            numberOfInputs: 1,
+            numberOfOutputs: 1,
+            channelCount: 3,
+            channelCountMode: "explicit",
+            outputChannelCount: [1]
+          });
+          const stemSilent = ctx.createGain();
+          stemSilent.gain.value = 0;
+          stemMerger.connect(stemTap);
+          stemTap.connect(stemSilent);
+          stemSilent.connect(ctx.destination);
+          stemTap.port.onmessage = (e) => {
+            if (!stemCapture.active) return;
+            stemCapture.chunksL.push(e.data.l);
+            stemCapture.chunksR.push(e.data.r);
+            stemCapture.chunksSync.push(e.data.s);
+          };
+          stemTapControl = {
+            setActive: (v) => stemTap.port.postMessage({ active: Boolean(v) })
+          };
+
+          const masterTap = new AudioWorkletNode(ctx, "pcm-tap-processor", {
+            numberOfInputs: 1,
+            numberOfOutputs: 1,
+            channelCount: 3,
+            channelCountMode: "explicit",
+            outputChannelCount: [1]
+          });
+          const mSilent = ctx.createGain();
+          mSilent.gain.value = 0;
+          mMerger.connect(masterTap);
+          masterTap.connect(mSilent);
+          mSilent.connect(ctx.destination);
+          masterTap.port.onmessage = (e) => {
+            if (!masterCapture.active) return;
+            masterCapture.chunksL.push(e.data.l);
+            masterCapture.chunksR.push(e.data.r);
+            masterCapture.chunksSync.push(e.data.s);
+          };
+          masterTapControl = {
+            setActive: (v) => masterTap.port.postMessage({ active: Boolean(v) })
+          };
+
+          applyPerformanceFx();
+        } catch (err) {
+          attachFallbackScriptProcessors(stemMerger, mMerger);
+        }
       }
 
       function applyPerformanceFx(time) {
@@ -2215,11 +2818,11 @@
         fxNodes.delayWet.gain.setTargetAtTime(dMix, t, tc);
         fxNodes.delayFb.gain.setTargetAtTime(dFb, t, tc);
 
-        // Reverb
-        const rMix = punch.washFreeze ? 0.85 : getFxParam("reverbMix");
-        const rDec = punch.washFreeze ? 0.92 : 0.25 + getFxParam("reverbDec") * 0.62;
+        // Reverb (4 independent combs -> strictly < 1.0)
+        const rMix = punch.washFreeze ? 0.82 : getFxParam("reverbMix");
+        const rDec = punch.washFreeze ? 0.92 : 0.22 + getFxParam("reverbDec") * 0.60;
         fxNodes.revWet.gain.setTargetAtTime(rMix, t, tc);
-        fxNodes.revFb.gain.setTargetAtTime(rDec, t, tc);
+        fxNodes.revFbGains.forEach(fb => fb.gain.setTargetAtTime(rDec, t, tc));
 
         // Tape Drive
         const drive = getFxParam("tapeDrive");
@@ -2231,6 +2834,22 @@
         const crush = getFxParam("lofiCrush");
         fxNodes.crushDry.gain.setTargetAtTime(1 - crush * 0.85, t, tc);
         fxNodes.crushWet.gain.setTargetAtTime(crush * 0.90, t, tc);
+        if (fxNodes.crushWorklet && Math.abs(crush - lastSentCrushAmt) > 0.002) {
+          lastSentCrushAmt = crush;
+          fxNodes.crushWorklet.port.postMessage({ amt: crush });
+        }
+
+        // Stutter Worklet
+        if (fxNodes.stutWorklet) {
+          const wantStut = punch.stut8 || punch.stut16;
+          const div = punch.stut16 ? 0.25 : 0.5;
+          const sec = Math.max(0.04, Math.min(1.2, (60 / state.tempo) * div));
+          const loopLen = Math.max(256, Math.floor(sec * ctx.sampleRate));
+          if (wantStut !== lastSentStutState.wantStut || (wantStut && loopLen !== lastSentStutState.loopLen)) {
+            lastSentStutState = { wantStut, loopLen };
+            fxNodes.stutWorklet.port.postMessage(lastSentStutState);
+          }
+        }
 
         // DJ Filter + Punch HP Drop / Tape Stop tone
         const dj = getFxParam("djFilter");
@@ -2263,10 +2882,41 @@
         }
       }
 
+      async function ensureAudioResumed() {
+        if (!ctx) return;
+        if (ctx.state !== "running") {
+          try {
+            await ctx.resume();
+          } catch (e) {}
+        }
+        if (ctx.state === "running" && state.running) {
+          const now = ctx.currentTime;
+          if (now - masterNextTime > 0.25 || masterNextTime - now > 2.0) {
+            masterNextTime = now + 0.03;
+            tmNextTime = now + 0.03;
+            nextGrainTime = now + 0.03;
+          }
+          if (!schedulerTimer) {
+            schedulerTimer = setInterval(schedulerTick, 20);
+          }
+          tracks.forEach(tr => {
+            if (tr.buffer && (tr.mode === "phase" || tr.isFreeLen) && !tr.activeSource) {
+              triggerTrackFreeAtTime(tr, now + 0.02);
+            }
+          });
+        }
+      }
+
       function initAudio() {
         if (ctx) return;
         const AudioCtx = window.AudioContext || window.webkitAudioContext;
         ctx = new AudioCtx();
+
+        ctx.onstatechange = () => {
+          if (!document.hidden && ctx && ctx.state !== "running" && state.running) {
+            ensureAudioResumed();
+          }
+        };
 
         const engineBus = ctx.createGain();
         engineBus.gain.value = 0.56;
@@ -2331,7 +2981,11 @@
         // 4 Loop Track Channel Strips
         tracks.forEach(tr => {
           tr.nodes = createChannelStripNodes(mixDryBus, mixFxSendBus);
+          if (tr.buffer) tr.buffer = materializePendingBuffer(tr.buffer);
         });
+        if (granularBuffer) {
+          granularBuffer = materializePendingBuffer(granularBuffer);
+        }
 
         // Master Performance FX + Safety Output
         const fxOutBus = ctx.createGain();
@@ -2360,10 +3014,8 @@
         glueComp.connect(peakLimiter);
         spaceLevel.connect(peakLimiter);
 
-        // Route live synth into its mixer channel strip
         peakLimiter.connect(liveNodes.gainNode);
 
-        // Master safety chain
         fxOutBus.connect(safetyPre);
         safetyPre.connect(safetyClipper);
         safetyClipper.connect(safetyPost);
@@ -2372,64 +3024,36 @@
         masterGain.connect(ctx.destination);
         masterGain.connect(audioDest);
 
-        // 1) ISOLATED SYNTH STEM PCM TAP (tapped at peakLimiter, BEFORE mixer tracks & Master FX)
+        // 1) ISOLATED SYNTH STEM PCM TAP
         stemSyncGate = ctx.createConstantSource();
         stemSyncGate.offset.value = 0;
         stemSyncGate.start();
 
         const stemSplitter = ctx.createChannelSplitter(2);
         const stemMerger = ctx.createChannelMerger(3);
-        const stemProc = ctx.createScriptProcessor(1024, 3, 1);
-        const stemSilent = ctx.createGain();
-        stemSilent.gain.value = 0;
-
         peakLimiter.connect(stemSplitter);
         stemSplitter.connect(stemMerger, 0, 0);
         stemSplitter.connect(stemMerger, 1, 1);
         stemSyncGate.connect(stemMerger, 0, 2);
-        stemMerger.connect(stemProc);
-        stemProc.connect(stemSilent);
-        stemSilent.connect(ctx.destination);
 
-        stemProc.onaudioprocess = (e) => {
-          if (!stemCapture.active) return;
-          const inBuf = e.inputBuffer;
-          stemCapture.chunksL.push(new Float32Array(inBuf.getChannelData(0)));
-          stemCapture.chunksR.push(new Float32Array(inBuf.getChannelData(1)));
-          stemCapture.chunksSync.push(new Float32Array(inBuf.getChannelData(2)));
-        };
-
-        // 2) FULL MASTER MIX PCM TAP (tapped at safetyPost, AFTER mixer tracks & Master FX)
+        // 2) FULL MASTER MIX PCM TAP
         masterSyncGate = ctx.createConstantSource();
         masterSyncGate.offset.value = 0;
         masterSyncGate.start();
 
         const mSplitter = ctx.createChannelSplitter(2);
         const mMerger = ctx.createChannelMerger(3);
-        const mProc = ctx.createScriptProcessor(1024, 3, 1);
-        const mSilent = ctx.createGain();
-        mSilent.gain.value = 0;
-
         safetyPost.connect(mSplitter);
         mSplitter.connect(mMerger, 0, 0);
         mSplitter.connect(mMerger, 1, 1);
         masterSyncGate.connect(mMerger, 0, 2);
-        mMerger.connect(mProc);
-        mProc.connect(mSilent);
-        mSilent.connect(ctx.destination);
-
-        mProc.onaudioprocess = (e) => {
-          if (!masterCapture.active) return;
-          const inBuf = e.inputBuffer;
-          masterCapture.chunksL.push(new Float32Array(inBuf.getChannelData(0)));
-          masterCapture.chunksR.push(new Float32Array(inBuf.getChannelData(1)));
-          masterCapture.chunksSync.push(new Float32Array(inBuf.getChannelData(2)));
-        };
 
         master = {
           engineBus, liveNodes, mixDryBus, mixFxSendBus,
           masterGain, analyser, audioDest, noiseBuf: makeNoiseBuffer(2.0)
         };
+
+        workletReadyPromise = setupAudioWorklets(stemMerger, mMerger);
 
         buildHybridEngine(engineBus);
         buildBuchlaEngine(engineBus);
@@ -2437,7 +3061,11 @@
         buildAnalogEngine(engineBus);
         buildGranularEngine(engineBus);
 
-        generateOneBarBuffer(state.tempo);
+        if (!granularBuffer) {
+          generateOneBarBuffer(state.tempo);
+        } else {
+          computePeaks(granularBuffer);
+        }
         applySynthParams(ctx.currentTime);
         syncAllMixerChannels(ctx.currentTime);
         applyPerformanceFx(ctx.currentTime);
@@ -2640,7 +3268,7 @@
         ringsVoices.forEach(v => {
           try {
             smoothRetrigger(v.env.gain, t);
-            v.env.gain.setTargetAtTime(0.0001, t, 0.008);
+            v.env.gain.setTargetAtTime(0, t, 0.008);
             v.stopNodes(t + 0.045);
           } catch (e) {}
         });
@@ -2754,7 +3382,7 @@
           const old = ringsVoices.shift();
           try {
             smoothRetrigger(old.env.gain, time);
-            old.env.gain.setTargetAtTime(0.0001, time, 0.008);
+            old.env.gain.setTargetAtTime(0, time, 0.008);
             old.stopNodes(time + 0.045);
           } catch (e) {}
         }
@@ -2991,7 +3619,7 @@
         Object.keys(engAudio).forEach(k => {
           if (k !== state.engineId && engAudio[k]?.vca) {
             smoothRetrigger(engAudio[k].vca.gain, t);
-            engAudio[k].vca.gain.setTargetAtTime(0.0001, t, 0.015);
+            engAudio[k].vca.gain.setTargetAtTime(0, t, 0.015);
           }
         });
       }
@@ -3111,7 +3739,7 @@
           a.filter2.Q.setTargetAtTime(reso, t, tc);
           a.filter1.Q.setTargetAtTime(0.7 + reso * 0.12, t, tc);
           a.resComp.gain.setTargetAtTime(1.0 / (1 + reso * 0.08), t, tc);
-          if (!state.running) {
+          if (!state.running || state.mods.some(m => m.target === "cutoff" && Math.abs(m.amount) > 0.005)) {
             a.filter1.frequency.setTargetAtTime(cutoff, t, tc);
             a.filter2.frequency.setTargetAtTime(cutoff, t, tc);
           }
@@ -3152,7 +3780,7 @@
           smoothRetrigger(vca, time);
           vca.setTargetAtTime(0.78, time, Math.max(0.004, A * 0.36));
           vca.setTargetAtTime(S, atkEnd, Math.max(0.014, D * 0.35));
-          vca.setTargetAtTime(0.0001, Math.max(time + gateLen, atkEnd + 0.004), 0.035 + D * 0.18);
+          vca.setTargetAtTime(0, Math.max(time + gateLen, atkEnd + 0.004), 0.035 + D * 0.18);
         }
         else if (state.engineId === "buchla") {
           const a = engAudio.buchla;
@@ -3184,7 +3812,7 @@
           smoothRetrigger(vca, time);
           vca.setTargetAtTime(0.80, time, Math.max(0.005, atk * 0.40));
           vca.setTargetAtTime(Math.max(0.001, hold * 0.56), time + atk, Math.max(0.02, lpgDecay * 0.28));
-          vca.setTargetAtTime(0.0001, Math.max(time + lpgGate, time + atk + 0.004), Math.max(0.03, lpgDecay * 0.42));
+          vca.setTargetAtTime(0, Math.max(time + lpgGate, time + atk + 0.004), Math.max(0.03, lpgDecay * 0.42));
         }
         else if (state.engineId === "rings") {
           spawnRingsVoice(freq, time, gateLen);
@@ -3221,7 +3849,7 @@
           smoothRetrigger(vca, time);
           vca.setTargetAtTime(0.85, time, Math.max(0.004, A * 0.36));
           vca.setTargetAtTime(S, atkEnd, Math.max(0.014, D * 0.35));
-          vca.setTargetAtTime(0.0001, Math.max(time + gateLen, atkEnd + 0.004), 0.035 + D * 0.20);
+          vca.setTargetAtTime(0, Math.max(time + gateLen, atkEnd + 0.004), 0.035 + D * 0.20);
         }
         else if (state.engineId === "granular") {
           const a = engAudio.granular;
@@ -3235,7 +3863,7 @@
           smoothRetrigger(vca, time);
           vca.setTargetAtTime(1.0, time, Math.max(0.004, A * 0.38));
           vca.setTargetAtTime(S, atkEnd, Math.max(0.015, D * 0.4));
-          vca.setTargetAtTime(0.0001, Math.max(time + granGate, atkEnd + 0.004), 0.045 + D * 0.25);
+          vca.setTargetAtTime(0, Math.max(time + granGate, atkEnd + 0.004), 0.045 + D * 0.25);
         }
       }
 
@@ -3244,6 +3872,7 @@
 
       function tickGranularGrains() {
         if (!ctx || !state.running || state.engineId !== "granular" || !granularBuffer || isMicSampling) return;
+        if (granularBuffer._pendingChannels) granularBuffer = materializePendingBuffer(granularBuffer);
         const pos = getEffectiveParam("pos");
         const span = 0.04 + getEffectiveParam("span") * 0.96;
         const grainDur = 0.028 + getEffectiveParam("grainSize") * 0.35;
@@ -3298,7 +3927,7 @@
       async function sampleMicOneBar() {
         if (isMicSampling) return;
         if (!ctx) initAudio();
-        if (ctx.state === "suspended") await ctx.resume();
+        await ensureAudioResumed();
 
         const statusEl = document.getElementById("granStatus");
         const micBtn = document.getElementById("micSampleBtn");
@@ -3370,6 +3999,7 @@
 
               granularBuffer = buf;
               computePeaks(buf);
+              saveBufferToIDB("granular", buf);
               micBtn.classList.remove("active");
               statusEl.textContent = `1-BAR · ${barSec.toFixed(2)}S`;
             }
@@ -3395,7 +4025,7 @@
         const soloOn = anySoloActive();
 
         const liveAudible = !liveChan.muted && (!soloOn || liveChan.solo);
-        const liveTargetGain = liveAudible ? Math.max(0.0001, liveChan.gain) : 0.0001;
+        const liveTargetGain = liveAudible ? liveChan.gain : 0;
         master.liveNodes.gainNode.gain.setTargetAtTime(liveTargetGain, t, 0.015);
         master.liveNodes.sendGain.gain.setTargetAtTime(liveChan.send, t, 0.015);
         applyTiltToFilters(master.liveNodes.lp, master.liveNodes.hp, liveChan.tilt, t);
@@ -3403,7 +4033,7 @@
         tracks.forEach(tr => {
           if (!tr.nodes) return;
           const audible = tr.buffer && !tr.muted && (!soloOn || tr.solo);
-          const g = audible ? Math.max(0.0001, tr.gain) : 0.0001;
+          const g = audible ? tr.gain : 0;
           tr.nodes.gainNode.gain.setTargetAtTime(g, t, 0.015);
           tr.nodes.sendGain.gain.setTargetAtTime(tr.send, t, 0.015);
           applyTiltToFilters(tr.nodes.lp, tr.nodes.hp, tr.tilt, t);
@@ -3443,6 +4073,7 @@
 
       function triggerTrackLockAtTime(tr, time) {
         if (!ctx || !tr.buffer || !tr.nodes) return;
+        if (tr.buffer._pendingChannels) tr.buffer = materializePendingBuffer(tr.buffer);
         stopTrackPlayback(tr, time);
 
         const src = ctx.createBufferSource();
@@ -3460,6 +4091,7 @@
 
       function triggerTrackFreeAtTime(tr, time) {
         if (!ctx || !tr.buffer || !tr.nodes) return;
+        if (tr.buffer._pendingChannels) tr.buffer = materializePendingBuffer(tr.buffer);
         stopTrackPlayback(tr, time);
 
         const src = ctx.createBufferSource();
@@ -3506,6 +4138,7 @@
           syncTrackPlaybackRate(tr);
         }
         renderMixerTracks();
+        scheduleSessionSave();
       }
 
       function clearTrack(idx) {
@@ -3518,9 +4151,11 @@
         tr.label = "";
         tr.muted = false;
         tr.solo = false;
+        deleteBufferFromIDB(`track-${idx}`);
         syncAllMixerChannels();
         updateMixPill();
         renderMixerTracks();
+        scheduleSessionSave();
       }
 
       function updateMixPill() {
@@ -3570,7 +4205,6 @@
         if (mStep % 16 === 0) {
           const isBarOne = (mStep === 0);
 
-          // 1) Bar-synced Track Capture (1B, 2B, 4B, 8B, 16B)
           if (stemCapState === "recording" && stemCapTargetBars > 0) {
             stemCapBarsRecorded++;
             if (stemCapBarsRecorded >= stemCapTargetBars) {
@@ -3590,7 +4224,6 @@
             beginTrackCaptureAt(time);
           }
 
-          // 2) Master Final Jam Recorder (MP4 + WAV)
           if (recPhase === "recording" && recTargetBars > 0) {
             recMasterBarsRecorded++;
             if (recMasterBarsRecorded >= recTargetBars) {
@@ -3614,7 +4247,6 @@
             beginMasterRecordingAt(time);
           }
 
-          // 3) Trigger Mixer Loop Tracks
           tracks.forEach(tr => {
             if (!tr.buffer) return;
             if (tr.mode === "phase" || tr.isFreeLen) {
@@ -3720,12 +4352,22 @@
       }
 
       function schedulerTick() {
-        if (!state.running || !ctx) return;
+        if (!state.running || !ctx || ctx.state !== "running") return;
+        const now = ctx.currentTime;
+
+        // If tab slept / throttled, snap forward instead of firing a catch-up burst
+        if (now - masterNextTime > 0.35 || now - tmNextTime > 0.35) {
+          masterNextTime = now + 0.025;
+          tmNextTime = now + 0.025;
+          nextGrainTime = now + 0.025;
+        }
+
         const lookahead = 0.09;
         const masterStepDur = 60 / state.tempo / 4;
         const baseTmDur = masterStepDur / state.tmRate;
 
-        while (masterNextTime < ctx.currentTime + lookahead || tmNextTime < ctx.currentTime + lookahead) {
+        let guard = 0;
+        while ((masterNextTime < now + lookahead || tmNextTime < now + lookahead) && guard++ < 24) {
           if (masterNextTime <= tmNextTime) {
             scheduleMasterGridStep(state.masterStep, masterNextTime);
             masterNextTime += masterStepDur;
@@ -3745,9 +4387,9 @@
         tickGranularGrains();
       }
 
-      function toggleRun() {
+      async function toggleRun() {
         if (!ctx) initAudio();
-        if (ctx.state === "suspended") ctx.resume();
+        await ensureAudioResumed();
 
         state.running = !state.running;
         const btn = document.getElementById("playBtn");
@@ -3768,17 +4410,19 @@
           tmNextTime = startT;
           nextGrainTime = startT;
           syncAllMixerChannels(ctx.currentTime);
+          clearInterval(schedulerTimer);
           schedulerTimer = setInterval(schedulerTick, 20);
         } else {
           btn.classList.remove("running");
           label.textContent = "START";
           clearInterval(schedulerTimer);
+          schedulerTimer = null;
           stopAllRingsVoices(ctx.currentTime);
           stopAllTracks(ctx.currentTime);
           Object.values(engAudio).forEach(a => {
             if (a?.vca) {
               smoothRetrigger(a.vca.gain, ctx.currentTime);
-              a.vca.gain.setTargetAtTime(0.0001, ctx.currentTime, 0.025);
+              a.vca.gain.setTargetAtTime(0, ctx.currentTime, 0.025);
             }
           });
           clearMatrixPlayhead();
@@ -3825,7 +4469,7 @@
       }
 
       function animLoop(now) {
-        const dt = Math.min(0.1, (now - lastFrameTime) / 1000);
+        const dt = Math.max(0, Math.min(0.1, (now - lastFrameTime) / 1000));
         lastFrameTime = now;
 
         const eng = getCurrentEngine();
@@ -3838,6 +4482,10 @@
           const beats = DIVISIONS[mod.divIndex].beats;
           const hz = (effBpm / 60) / beats;
           mod.phase += dt * hz;
+          if (mod.phase > 10000) {
+            mod.phase -= 10000;
+            mod.lastCycle -= 10000;
+          }
 
           const lfoVal = evalWave(mod.wave, mod.phase, mod);
           const led = document.getElementById(`mod-led-${i}`);
@@ -3854,12 +4502,11 @@
         const hasActiveSynthMod = state.mods.some(m =>
           m.target !== "none" && m.target !== "gateDensity" && !m.target.startsWith("arp:") && Math.abs(m.amount) > 0.005
         );
-        if (ctx && state.running && hasActiveSynthMod) {
+        if (ctx && ctx.state === "running" && state.running && hasActiveSynthMod) {
           applySynthParams(ctx.currentTime);
         }
 
-        // Tempo-synced Beat Pump Sidechain
-        if (ctx && fxNodes) {
+        if (ctx && fxNodes && ctx.state === "running") {
           const pumpAmt = getFxParam("beatPump");
           if (pumpAmt > 0.01 && state.running) {
             const beatPhase = ((ctx.currentTime * state.tempo) / 60) % 1;
@@ -4120,9 +4767,10 @@
       }
 
       function audioBufferToWavBlob(audioBuffer) {
+        const realBuf = audioBuffer._pendingChannels ? materializePendingBuffer(audioBuffer) : audioBuffer;
         const numChan = 2;
-        const sr = audioBuffer.sampleRate;
-        const len = audioBuffer.length;
+        const sr = realBuf.sampleRate;
+        const len = realBuf.length;
         const dataBytes = len * numChan * 2;
         const buffer = new ArrayBuffer(44 + dataBytes);
         const view = new DataView(buffer);
@@ -4145,8 +4793,10 @@
         writeStr(36, "data");
         view.setUint32(40, dataBytes, true);
 
-        const chL = audioBuffer.getChannelData(0);
-        const chR = audioBuffer.numberOfChannels > 1 ? audioBuffer.getChannelData(1) : chL;
+        const chL = realBuf._pendingChannels ? realBuf._pendingChannels[0] : realBuf.getChannelData(0);
+        const chR = realBuf._pendingChannels
+          ? (realBuf._pendingChannels[1] || chL)
+          : (realBuf.numberOfChannels > 1 ? realBuf.getChannelData(1) : chL);
         let offset = 44;
         for (let i = 0; i < len; i++) {
           const sL = Math.max(-1, Math.min(1, chL[i]));
@@ -4188,9 +4838,9 @@
       }
 
       /* --- DIRECT TRACK STEM CAPTURE (ON 05 MIX) --- */
-      let stemCapState = "idle"; // "idle" | "armed" | "recording" | "finalizing"
+      let stemCapState = "idle";
       let stemCapTrackIdx = 0;
-      let stemCapTargetBars = 0; // 0 = FREE
+      let stemCapTargetBars = 0;
       let stemCapBarsRecorded = 0;
       let stemCapUiBar = 1;
       let stemCapBpm = 118;
@@ -4221,6 +4871,7 @@
         stemCapture.chunksR = [];
         stemCapture.chunksSync = [];
         stemCapture.active = true;
+        stemTapControl.setActive(true);
         stemSyncGate.offset.setValueAtTime(1.0, audioTime);
 
         const delayMs = Math.max(0, (audioTime - ctx.currentTime) * 1000);
@@ -4242,6 +4893,7 @@
 
         setTimeout(() => {
           stemCapture.active = false;
+          stemTapControl.setActive(false);
           const buf = extractPcmBuffer(stemCapture, barsCount, bpmSnap);
           stemCapState = "idle";
 
@@ -4256,15 +4908,15 @@
             tr.mode = isFree ? "phase" : "lock";
             tr.phaseDrift = 0;
             tr.muted = false;
+            saveBufferToIDB(`track-${targetIdx}`, buf);
             syncAllMixerChannels();
             updateMixPill();
+            scheduleSessionSave();
 
             if (state.running) {
               if (tr.mode === "phase" || tr.isFreeLen) {
                 triggerTrackFreeAtTime(tr, ctx.currentTime + 0.015);
-              }
-              // In lock mode, bar boundary triggers or if captured on exact Bar 01, start right away
-              else {
+              } else {
                 triggerTrackLockAtTime(tr, ctx.currentTime + 0.015);
               }
             }
@@ -4276,51 +4928,50 @@
       function cancelTrackCapture() {
         stemCapState = "idle";
         stemCapture.active = false;
+        stemTapControl.setActive(false);
         if (stemSyncGate && ctx) stemSyncGate.offset.setValueAtTime(0.0, ctx.currentTime);
         updateCaptureStatusUI();
       }
 
       async function handleTrackCapClick(idx) {
         if (!ctx) initAudio();
-        if (ctx.state === "suspended") await ctx.resume();
+        await ensureAudioResumed();
+        await workletReadyPromise;
 
         if (stemCapState === "armed") {
           cancelTrackCapture();
           return;
         }
         if (stemCapState === "recording") {
-          finalizeTrackCaptureAt(ctx.currentTime, 0); // immediate stop & commit at current length
+          finalizeTrackCaptureAt(ctx.currentTime, 0);
           return;
         }
         if (stemCapState === "finalizing") return;
 
-        // Avoid collision with master recorder stem tap if active
         stemCapTrackIdx = idx;
         const lenVal = state.capLen;
         stemCapTargetBars = lenVal === "free" ? 0 : Number(lenVal);
 
         if (!state.running) {
-          toggleRun();
+          await toggleRun();
         }
 
         if (stemCapTargetBars === 0) {
-          // FREE mode: start immediately!
           beginTrackCaptureAt(ctx.currentTime);
           updateCaptureStatusUI();
         } else {
-          // Bar-quantized mode: arm for next Bar 01
           stemCapState = "armed";
           updateCaptureStatusUI();
         }
       }
 
-      /* --- MASTER JAM RECORDER (MP4 + LOSS-LESS WAV + STEM COMMIT) --- */
+      /* --- MASTER JAM RECORDER (MP4 + LOSSLESS WAV + STEM COMMIT) --- */
       let mediaRecorder = null;
       let recChunks = [];
-      let recPhase = "idle"; // "idle" | "armed" | "recording" | "finishing" | "finalizing"
+      let recPhase = "idle";
       let recStartTime = 0;
       let recTimerInterval = null;
-      let recTargetBars = 0; // 0 = FREE
+      let recTargetBars = 0;
       let recMasterBarsRecorded = 0;
       let recUiBar = 0;
       let recSessionBpm = 118;
@@ -4403,7 +5054,6 @@
           document.getElementById("mixRecBtn").classList.remove("active", "armed");
           document.getElementById("mixRecBtn").textContent = "REC FINAL";
 
-          // Auto-select first empty slot for Commit Stem
           const emptyIdx = tracks.findIndex(t => !t.buffer);
           if (emptyIdx !== -1) {
             document.getElementById("commitSlotSelect").value = String(emptyIdx);
@@ -4448,14 +5098,15 @@
         masterCapture.chunksR = [];
         masterCapture.chunksSync = [];
         masterCapture.active = true;
+        masterTapControl.setActive(true);
         masterSyncGate.offset.setValueAtTime(1.0, audioTime);
 
-        // Capture isolated stem alongside unless direct track CAP is busy
         if (stemCapState === "idle") {
           stemCapture.chunksL = [];
           stemCapture.chunksR = [];
           stemCapture.chunksSync = [];
           stemCapture.active = true;
+          stemTapControl.setActive(true);
           stemSyncGate.offset.setValueAtTime(1.0, audioTime);
         }
 
@@ -4494,6 +5145,7 @@
 
         setTimeout(() => {
           masterCapture.active = false;
+          masterTapControl.setActive(false);
           const mBuf = extractPcmBuffer(masterCapture, barsCount, recSessionBpm);
           if (mBuf) {
             lastRecordedMaster = { buffer: mBuf, durSec: mBuf.duration, bpm: recSessionBpm };
@@ -4501,6 +5153,7 @@
 
           if (stemCapState === "idle" && stemCapture.active) {
             stemCapture.active = false;
+            stemTapControl.setActive(false);
             const sBuf = extractPcmBuffer(stemCapture, barsCount, recSessionBpm);
             if (sBuf) {
               lastRecordedStem = {
@@ -4536,7 +5189,8 @@
 
       async function toggleRecording() {
         if (!ctx) initAudio();
-        if (ctx.state === "suspended") await ctx.resume();
+        await ensureAudioResumed();
+        await workletReadyPromise;
 
         if (typeof MediaRecorder === "undefined") {
           document.getElementById("recStatus").textContent = "UNSUPPORTED";
@@ -4589,9 +5243,11 @@
         tr.mode = tr.isFreeLen ? "phase" : "lock";
         tr.phaseDrift = 0;
         tr.muted = false;
+        saveBufferToIDB(`track-${idx}`, tr.buffer);
         syncAllMixerChannels();
         updateMixPill();
         renderMixerTracks();
+        scheduleSessionSave();
 
         if (state.running && ctx) {
           if (tr.mode === "phase" || tr.isFreeLen) {
@@ -4781,9 +5437,6 @@
         document.getElementById("val-tempo").textContent = `${state.tempo} BPM`;
         document.getElementById("val-drift").textContent = `${Math.round(state.drift * 100)}%`;
         document.getElementById("val-gate").textContent = `${Math.round(state.gateDensity * 100)}%`;
-        setSliderVisual(document.querySelector('[data-slider="tm-tempo"]'), (state.tempo - 40) / 180);
-        setSliderVisual(document.querySelector('[data-slider="tm-drift"]'), state.drift);
-        setSliderVisual(document.querySelector('[data-slider="tm-gate"]'), state.gateDensity);
         updateTmRateButtons();
 
         applySeqModeUI();
@@ -4791,11 +5444,13 @@
         buildSynthUI();
         buildModulators();
         buildFxSliders();
-        attachSliders();
+        renderMixerTracks();
+        syncAllSliderVisuals();
         renderMatrix();
         silenceInactiveEngines();
         applySynthParams();
         applyPerformanceFx();
+        scheduleSessionSave();
 
         const st = document.getElementById("presetStatus");
         st.textContent = `LOADED P0${slot + 1}`;
@@ -4878,6 +5533,7 @@
                 seed.restVal = seed.restVal < vals.rests ? 0.99 : 0.01;
               }
               renderMatrix();
+              scheduleSessionSave();
             });
 
             stepsRow.appendChild(cell);
@@ -4967,8 +5623,10 @@
 
         applySeqModeUI();
         buildModulators();
+        syncAllSliderVisuals();
         renderMatrix();
         document.getElementById("seqPage").scrollTop = 0;
+        scheduleSessionSave();
       }
 
       function buildScaleSelect() {
@@ -4983,6 +5641,7 @@
         sel.addEventListener("change", () => {
           state.scaleIndex = Number(sel.value);
           if (state.seqMode === "arp") renderMatrix();
+          scheduleSessionSave();
         });
       }
 
@@ -4999,6 +5658,7 @@
         sel.addEventListener("change", () => {
           state.arp.dir = sel.value;
           renderMatrix();
+          scheduleSessionSave();
         });
       }
 
@@ -5012,7 +5672,7 @@
               <div class="slider-header">
                 <span class="label-txt">${p.label}</span>
                 <span class="slider-val" id="val-arp-${p.id}">${p.fmt(p.val)}</span>
-</div>
+              </div>
               <div class="slider-track" data-slider="arp-${p.id}">
                 <div class="slider-rail">
                   ${centerMark}
@@ -5060,8 +5720,9 @@
         buildSynthUI();
         buildModulators();
         renderMixerTracks();
-        attachSliders();
+        syncAllSliderVisuals();
         applySynthParams();
+        scheduleSessionSave();
       }
 
       function sliderBlockHTML(p) {
@@ -5142,7 +5803,9 @@
               `<option value="${p.id}">${p.label.toUpperCase()}</option>`
             ).join("");
 
-          const normAmt = (mod.amount + 1) / 2;
+          const amt = Number.isFinite(mod.amount) ? mod.amount : 0;
+          mod.amount = amt;
+          const normAmt = (amt + 1) / 2;
 
           card.innerHTML = `
             <div class="mod-top">
@@ -5165,7 +5828,7 @@
             <div class="slider-block">
               <div class="slider-header">
                 <span class="label-txt" style="font-size:9px;color:var(--muted)">Amount</span>
-                <span class="slider-val" id="val-mod-${i}">${mod.amount > 0 ? "+" : ""}${Math.round(mod.amount * 100)}%</span>
+                <span class="slider-val" id="val-mod-${i}">${amt > 0 ? "+" : ""}${Math.round(amt * 100)}%</span>
               </div>
               <div class="slider-track" data-slider="mod-${i}" data-bipolar="1">
                 <div class="slider-rail">
@@ -5179,7 +5842,12 @@
           list.appendChild(card);
 
           const targetSel = card.querySelector(`[data-mod-target="${i}"]`);
-          targetSel.value = mod.target;
+          if ([...targetSel.options].some(o => o.value === mod.target)) {
+            targetSel.value = mod.target;
+          } else {
+            mod.target = "none";
+            targetSel.value = "none";
+          }
 
           const tr = card.querySelector(`[data-slider="mod-${i}"]`);
           setSliderVisual(tr, normAmt);
@@ -5191,18 +5859,21 @@
             state.mods[Number(idx)].wave = wave;
             btn.parentElement.querySelectorAll(".wave-btn").forEach(b => b.classList.remove("active"));
             btn.classList.add("active");
+            scheduleSessionSave();
           });
         });
 
         list.querySelectorAll("[data-mod-div]").forEach(sel => {
           sel.addEventListener("change", () => {
             state.mods[Number(sel.dataset.modDiv)].divIndex = Number(sel.value);
+            scheduleSessionSave();
           });
         });
 
         list.querySelectorAll("[data-mod-target]").forEach(sel => {
           sel.addEventListener("change", () => {
             state.mods[Number(sel.dataset.modTarget)].target = sel.value;
+            scheduleSessionSave();
           });
         });
       }
@@ -5231,7 +5902,6 @@
         if (!list) return;
         list.innerHTML = "";
 
-        // 1. LIVE SYNTH CHANNEL STRIP
         const liveCard = document.createElement("div");
         liveCard.className = "track-card loaded";
         liveCard.innerHTML = `
@@ -5281,14 +5951,15 @@
           liveChan.muted = !liveChan.muted;
           syncAllMixerChannels();
           renderMixerTracks();
+          scheduleSessionSave();
         });
         liveCard.querySelector("#liveSoloBtn").addEventListener("click", () => {
           liveChan.solo = !liveChan.solo;
           syncAllMixerChannels();
           renderMixerTracks();
+          scheduleSessionSave();
         });
 
-        // 2. FOUR ISOLATED STEM TRACKS (T01 - T04)
         tracks.forEach((tr, i) => {
           const isCapThis = stemCapState !== "idle" && stemCapTrackIdx === i;
           const capText = isCapThis
@@ -5385,6 +6056,7 @@
             tr.muted = !tr.muted;
             syncAllMixerChannels();
             renderMixerTracks();
+            scheduleSessionSave();
           })
         );
         list.querySelectorAll("[data-trk-solo]").forEach(b =>
@@ -5393,6 +6065,7 @@
             tr.solo = !tr.solo;
             syncAllMixerChannels();
             renderMixerTracks();
+            scheduleSessionSave();
           })
         );
         list.querySelectorAll("[data-trk-wav]").forEach(b =>
@@ -5417,10 +6090,11 @@
             if (meta) meta.textContent = formatTrackMeta(tracks[i]);
             setSliderVisual(document.querySelector(`[data-slider="trk-drift-${i}"]`), 0.5);
             syncTrackPlaybackRate(tracks[i]);
+            scheduleSessionSave();
           })
         );
 
-        attachSliders();
+        syncAllSliderVisuals();
       }
 
       function buildFxSliders() {
@@ -5449,68 +6123,102 @@
       }
 
       /* =========================================================
-         10. UNIFIED POINTER SLIDER HANDLER (SCROLL-SAFE)
+         10. DELEGATED POINTER SLIDER HANDLER (IMMUNE TO DOM REBUILDS)
       ========================================================= */
       function setSliderVisual(track, norm) {
-        if (!track) return;
+        if (!track || !Number.isFinite(norm)) return;
+        const clamped = Math.max(0, Math.min(1, norm));
         const rail = track.querySelector(".slider-rail");
         const fill = rail.querySelector(".slider-fill");
         const thumb = rail.querySelector(".slider-thumb");
         const isBipolar = track.dataset.bipolar === "1";
 
-        thumb.style.left = `${norm * 100}%`;
+        thumb.style.left = `${clamped * 100}%`;
         if (isBipolar) {
-          const pct = (norm - 0.5) * 100;
+          const pct = (clamped - 0.5) * 100;
           fill.style.left = pct >= 0 ? "50%" : `${50 + pct}%`;
           fill.style.width = `${Math.abs(pct)}%`;
         } else {
           fill.style.left = "0%";
-          fill.style.width = `${norm * 100}%`;
+          fill.style.width = `${clamped * 100}%`;
         }
       }
 
+      function syncAllSliderVisuals() {
+        document.querySelectorAll(".slider-track").forEach(track => {
+          const id = track.dataset.slider;
+          if (!id) return;
+          if (id === "tm-tempo")  setSliderVisual(track, (state.tempo - 40) / 180);
+          else if (id === "tm-drift")  setSliderVisual(track, state.drift);
+          else if (id === "tm-gate")   setSliderVisual(track, state.gateDensity);
+          else if (id === "live-gain") setSliderVisual(track, liveChan.gain);
+          else if (id === "live-tilt") setSliderVisual(track, liveChan.tilt);
+          else if (id === "live-send") setSliderVisual(track, liveChan.send);
+          else if (id.startsWith("trk-gain-"))  setSliderVisual(track, tracks[Number(id.slice(9))].gain);
+          else if (id.startsWith("trk-tilt-"))  setSliderVisual(track, tracks[Number(id.slice(9))].tilt);
+          else if (id.startsWith("trk-send-"))  setSliderVisual(track, tracks[Number(id.slice(9))].send);
+          else if (id.startsWith("trk-drift-")) setSliderVisual(track, (tracks[Number(id.slice(10))].phaseDrift / 0.06 + 1) / 2);
+          else if (id.startsWith("fx-")) {
+            const f = FX_PARAMS.find(x => x.id === id.slice(3));
+            if (f) setSliderVisual(track, f.val);
+          } else if (id.startsWith("arp-")) {
+            const p = ARP_PARAMS.find(x => x.id === id.slice(4));
+            if (p) setSliderVisual(track, p.val);
+          } else if (id.startsWith("syn-")) {
+            const p = getCurrentEngine().params.find(x => x.id === id.slice(4));
+            if (p) setSliderVisual(track, p.val);
+          } else if (id.startsWith("mod-")) {
+            const m = state.mods[Number(id.slice(4))];
+            if (m) setSliderVisual(track, (m.amount + 1) / 2);
+          }
+        });
+      }
+
       function updateSliderValue(id, norm) {
+        if (!Number.isFinite(norm)) return;
+        const n = Math.max(0, Math.min(1, norm));
+
         if (id === "tm-tempo") {
-          state.tempo = Math.round(40 + norm * 180);
+          state.tempo = Math.round(40 + n * 180);
           document.getElementById("val-tempo").textContent = `${state.tempo} BPM`;
           applyPerformanceFx();
         } else if (id === "tm-drift") {
-          state.drift = norm;
-          document.getElementById("val-drift").textContent = `${Math.round(norm * 100)}%`;
+          state.drift = n;
+          document.getElementById("val-drift").textContent = `${Math.round(n * 100)}%`;
         } else if (id === "tm-gate") {
-          state.gateDensity = norm;
-          document.getElementById("val-gate").textContent = `${Math.round(norm * 100)}%`;
+          state.gateDensity = n;
+          document.getElementById("val-gate").textContent = `${Math.round(n * 100)}%`;
           renderMatrix();
         } else if (id === "live-gain") {
-          liveChan.gain = norm;
-          document.getElementById("val-live-gain").textContent = `${Math.round(norm * 100)}%`;
+          liveChan.gain = n;
+          document.getElementById("val-live-gain").textContent = `${Math.round(n * 100)}%`;
           syncAllMixerChannels();
         } else if (id === "live-tilt") {
-          liveChan.tilt = Math.abs(norm - 0.5) < 0.03 ? 0.5 : norm;
+          liveChan.tilt = Math.abs(n - 0.5) < 0.03 ? 0.5 : n;
           document.getElementById("val-live-tilt").textContent = formatTilt(liveChan.tilt);
           syncAllMixerChannels();
         } else if (id === "live-send") {
-          liveChan.send = norm;
-          document.getElementById("val-live-send").textContent = `${Math.round(norm * 100)}%`;
+          liveChan.send = n;
+          document.getElementById("val-live-send").textContent = `${Math.round(n * 100)}%`;
           syncAllMixerChannels();
         } else if (id.startsWith("trk-gain-")) {
           const i = Number(id.slice(9));
-          tracks[i].gain = norm;
-          document.getElementById(`val-trk-gain-${i}`).textContent = `${Math.round(norm * 100)}%`;
+          tracks[i].gain = n;
+          document.getElementById(`val-trk-gain-${i}`).textContent = `${Math.round(n * 100)}%`;
           syncAllMixerChannels();
         } else if (id.startsWith("trk-tilt-")) {
           const i = Number(id.slice(9));
-          tracks[i].tilt = Math.abs(norm - 0.5) < 0.03 ? 0.5 : norm;
+          tracks[i].tilt = Math.abs(n - 0.5) < 0.03 ? 0.5 : n;
           document.getElementById(`val-trk-tilt-${i}`).textContent = formatTilt(tracks[i].tilt);
           syncAllMixerChannels();
         } else if (id.startsWith("trk-send-")) {
           const i = Number(id.slice(9));
-          tracks[i].send = norm;
-          document.getElementById(`val-trk-send-${i}`).textContent = `${Math.round(norm * 100)}%`;
+          tracks[i].send = n;
+          document.getElementById(`val-trk-send-${i}`).textContent = `${Math.round(n * 100)}%`;
           syncAllMixerChannels();
         } else if (id.startsWith("trk-drift-")) {
           const i = Number(id.slice(10));
-          const raw = (norm * 2 - 1) * 0.06;
+          const raw = (n * 2 - 1) * 0.06;
           tracks[i].phaseDrift = Math.abs(raw) < 0.0015 ? 0 : raw;
           document.getElementById(`val-trk-drift-${i}`).textContent =
             `${tracks[i].phaseDrift > 0 ? "+" : ""}${(tracks[i].phaseDrift * 100).toFixed(1)}%`;
@@ -5521,7 +6229,7 @@
           const fid = id.slice(3);
           const f = FX_PARAMS.find(x => x.id === fid);
           if (f) {
-            f.val = (f.bipolar && Math.abs(norm - 0.5) < 0.03) ? 0.5 : norm;
+            f.val = (f.bipolar && Math.abs(n - 0.5) < 0.03) ? 0.5 : n;
             document.getElementById(`val-fx-${f.id}`).textContent = f.fmt(f.val);
             applyPerformanceFx();
           }
@@ -5529,74 +6237,71 @@
           const aid = id.slice(4);
           const p = ARP_PARAMS.find(s => s.id === aid);
           if (p) {
-            p.val = norm;
-            document.getElementById(`val-arp-${p.id}`).textContent = p.fmt(norm);
+            p.val = n;
+            document.getElementById(`val-arp-${p.id}`).textContent = p.fmt(n);
             if (state.seqMode === "arp") renderMatrix();
           }
         } else if (id.startsWith("syn-")) {
           const pid = id.slice(4);
           const p = getCurrentEngine().params.find(s => s.id === pid);
           if (p) {
-            p.val = norm;
-            document.getElementById(`val-${p.id}`).textContent = p.fmt(norm);
+            p.val = n;
+            document.getElementById(`val-${p.id}`).textContent = p.fmt(n);
             applySynthParams();
           }
         } else if (id.startsWith("mod-")) {
           const idx = Number(id.slice(4));
-          const amt = norm * 2 - 1;
+          const amt = n * 2 - 1;
           state.mods[idx].amount = Math.abs(amt) < 0.03 ? 0 : amt;
           document.getElementById(`val-mod-${idx}`).textContent =
             `${state.mods[idx].amount > 0 ? "+" : ""}${Math.round(state.mods[idx].amount * 100)}%`;
         }
       }
 
-      function attachSliders() {
-        document.querySelectorAll(".slider-track").forEach(track => {
-          const id = track.dataset.slider;
+      let activeSlider = null;
 
-          if (id === "tm-tempo")  setSliderVisual(track, (state.tempo - 40) / 180);
-          if (id === "tm-drift")  setSliderVisual(track, state.drift);
-          if (id === "tm-gate")   setSliderVisual(track, state.gateDensity);
-          if (id === "live-gain") setSliderVisual(track, liveChan.gain);
-          if (id === "live-tilt") setSliderVisual(track, liveChan.tilt);
-          if (id === "live-send") setSliderVisual(track, liveChan.send);
-          if (id.startsWith("trk-gain-"))  setSliderVisual(track, tracks[Number(id.slice(9))].gain);
-          if (id.startsWith("trk-tilt-"))  setSliderVisual(track, tracks[Number(id.slice(9))].tilt);
-          if (id.startsWith("trk-send-"))  setSliderVisual(track, tracks[Number(id.slice(9))].send);
-          if (id.startsWith("trk-drift-")) setSliderVisual(track, (tracks[Number(id.slice(10))].phaseDrift / 0.06 + 1) / 2);
-          if (id.startsWith("fx-")) {
-            const f = FX_PARAMS.find(x => x.id === id.slice(3));
-            if (f) setSliderVisual(track, f.val);
-          }
-
-          if (track.dataset.bound === "1") return;
-          track.dataset.bound = "1";
-
-          const handleMove = (clientX) => {
-            const rect = track.getBoundingClientRect();
-            const norm = Math.max(0, Math.min(1, (clientX - rect.left) / rect.width));
-            setSliderVisual(track, norm);
-            updateSliderValue(id, norm);
-          };
-
-          track.addEventListener("pointerdown", e => {
-            e.preventDefault();
-            e.stopPropagation();
-            track.setPointerCapture(e.pointerId);
-            handleMove(e.clientX);
-          });
-
-          track.addEventListener("pointermove", e => {
-            if (!track.hasPointerCapture(e.pointerId)) return;
-            e.preventDefault();
-            e.stopPropagation();
-            handleMove(e.clientX);
-          });
-        });
+      function applyPointerToSlider(track, id, clientX) {
+        if (!track || !id) return;
+        const rect = track.getBoundingClientRect();
+        if (rect.width <= 0) return;
+        const norm = Math.max(0, Math.min(1, (clientX - rect.left) / rect.width));
+        if (!Number.isFinite(norm)) return;
+        setSliderVisual(track, norm);
+        updateSliderValue(id, norm);
       }
 
+      document.addEventListener("pointerdown", e => {
+        if (ctx && ctx.state !== "running") ensureAudioResumed();
+        const track = e.target.closest(".slider-track");
+        if (!track) return;
+        const id = track.dataset.slider;
+        if (!id) return;
+
+        e.preventDefault();
+        e.stopPropagation();
+        activeSlider = { track, id, pointerId: e.pointerId };
+        try { track.setPointerCapture(e.pointerId); } catch (_) {}
+        applyPointerToSlider(track, id, e.clientX);
+      });
+
+      window.addEventListener("pointermove", e => {
+        if (!activeSlider || e.pointerId !== activeSlider.pointerId) return;
+        e.preventDefault();
+        applyPointerToSlider(activeSlider.track, activeSlider.id, e.clientX);
+      }, { passive: false });
+
+      function endSliderDrag(e) {
+        if (!activeSlider || e.pointerId !== activeSlider.pointerId) return;
+        try { activeSlider.track.releasePointerCapture(e.pointerId); } catch (_) {}
+        activeSlider = null;
+        scheduleSessionSave();
+      }
+
+      window.addEventListener("pointerup", endSliderDrag);
+      window.addEventListener("pointercancel", endSliderDrag);
+
       /* =========================================================
-         11. TOP-TAB PAGE NAVIGATION (5 PAGES)
+         11. TOP-TAB PAGE NAVIGATION & POWER-SAVING RECOVERY
       ========================================================= */
       const pagesEl = document.getElementById("pages");
       const navTabs = document.querySelectorAll(".nav-tab");
@@ -5605,11 +6310,33 @@
         state.page = Math.max(0, Math.min(4, index));
         pagesEl.style.transform = `translate3d(-${state.page * 20}%, 0, 0)`;
         navTabs.forEach((t, i) => t.classList.toggle("active", i === state.page));
+        scheduleSessionSave();
       }
 
       navTabs.forEach(tab => {
         tab.addEventListener("click", () => goToPage(Number(tab.dataset.page)));
       });
+
+      document.addEventListener("visibilitychange", () => {
+        if (document.hidden) {
+          saveSessionState();
+        } else {
+          lastFrameTime = performance.now();
+          ensureAudioResumed();
+        }
+      });
+
+      window.addEventListener("pageshow", () => {
+        lastFrameTime = performance.now();
+        ensureAudioResumed();
+      });
+
+      window.addEventListener("focus", () => {
+        lastFrameTime = performance.now();
+        ensureAudioResumed();
+      });
+
+      window.addEventListener("pagehide", saveSessionState);
 
       /* =========================================================
          12. BUTTON ACTIONS, PUNCH-IN FX & BOOT
@@ -5628,6 +6355,7 @@
           initArpSeeds();
         }
         renderMatrix();
+        scheduleSessionSave();
       });
 
       document.getElementById("randomizeArpBtn").addEventListener("click", () => {
@@ -5656,6 +6384,7 @@
 
         initArpSeeds();
         renderMatrix();
+        scheduleSessionSave();
       });
 
       document.querySelectorAll("[data-tm-rate]").forEach(btn => {
@@ -5665,6 +6394,7 @@
             state.tmRate = newRate;
             updateTmRateButtons();
             if (state.running) pendingRateSync = true;
+            scheduleSessionSave();
           }
         });
       });
@@ -5693,6 +6423,7 @@
           if (lbl) lbl.textContent = p.fmt(v);
         });
         applySynthParams();
+        scheduleSessionSave();
       });
 
       document.getElementById("micSampleBtn").addEventListener("click", sampleMicOneBar);
@@ -5703,7 +6434,6 @@
         document.getElementById("granStatus").textContent = `1-BAR · ${barSec.toFixed(2)}S`;
       });
 
-      // Recorder & Export Buttons (Page 4 + Page 5)
       document.getElementById("recBtn").addEventListener("click", toggleRecording);
       document.getElementById("mixRecBtn").addEventListener("click", toggleRecording);
       document.getElementById("recPill").addEventListener("click", () => goToPage(3));
@@ -5719,11 +6449,13 @@
 
       document.getElementById("capLenSelect").addEventListener("change", e => {
         state.capLen = e.target.value;
+        scheduleSessionSave();
       });
 
       document.getElementById("delayDivSelect").addEventListener("change", e => {
         state.delayDiv = Number(e.target.value);
         applyPerformanceFx();
+        scheduleSessionSave();
       });
 
       document.getElementById("resetFxBtn").addEventListener("click", () => {
@@ -5741,16 +6473,17 @@
         state.delayDiv = 0.75;
         document.getElementById("delayDivSelect").value = "0.75";
         applyPerformanceFx();
+        scheduleSessionSave();
       });
 
       // Momentary Punch-In FX Pads
       document.querySelectorAll("[data-punch]").forEach(pad => {
         const key = pad.dataset.punch;
-        const engage = (e) => {
+        const engage = async (e) => {
           e.preventDefault();
           if (!ctx) initAudio();
-          if (ctx.state === "suspended") ctx.resume();
-          pad.setPointerCapture(e.pointerId);
+          await ensureAudioResumed();
+          try { pad.setPointerCapture(e.pointerId); } catch (_) {}
           punch[key] = true;
           pad.classList.add("active");
           applyPerformanceFx();
@@ -5772,6 +6505,16 @@
       document.getElementById("recStatus").textContent =
         supMime ? `READY · ${supMime.includes("webm") ? "WEBM" : "MP4"}` : "NO RECORDER";
 
+      // Restore previous session before building UI
+      restoreSessionState();
+
+      document.getElementById("val-tempo").textContent = `${state.tempo} BPM`;
+      document.getElementById("val-drift").textContent = `${Math.round(state.drift * 100)}%`;
+      document.getElementById("val-gate").textContent = `${Math.round(state.gateDensity * 100)}%`;
+      document.getElementById("capLenSelect").value = state.capLen;
+      document.getElementById("delayDivSelect").value = String(state.delayDiv);
+      updateTmRateButtons();
+
       buildMatrix();
       buildScaleSelect();
       buildArpDirSelect();
@@ -5783,7 +6526,9 @@
       renderPresets();
       buildFxSliders();
       renderMixerTracks();
-      attachSliders();
+      syncAllSliderVisuals();
+      goToPage(state.page);
+      restoreAudioBuffersFromIDB();
       requestAnimationFrame(animLoop);
     })();
   </script>
