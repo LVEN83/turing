@@ -147,13 +147,17 @@
     .rec-main-btn { flex: 1; padding: 10px; background: none; border: 1px solid var(--fg); color: var(--fg); font-family: var(--font-mono); font-size: 10px; letter-spacing: 0.2em; text-transform: uppercase; cursor: pointer; display: flex; align-items: center; justify-content: center; gap: 8px; }
     .rec-main-btn.armed { border-style: dashed; }
     .rec-main-btn.recording { background: var(--fg); color: var(--bg); }
-    .rec-export-wrap { display: none; flex-direction: column; gap: 8px; padding-top: 6px; border-top: 1px solid var(--line); }
-    .rec-export-wrap.visible { display: flex; }
-    .rec-export-row { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
-    .rec-preview { width: 100%; max-height: 120px; border: 1px solid var(--line); display: none; background: #fff; }
-    .rec-preview.visible { display: block; }
 
-    /* MIXER SCREEN: SEPARATED FINAL JAM TRANSPORT + 4-TRACK CAPTURE */
+    /* RECORDED JAMS LIST ON UTILITY PAGE */
+    .rec-jams-list { display: flex; flex-direction: column; gap: 12px; }
+    .rec-jam-card { border: 1px solid var(--line-strong); padding: 10px; display: flex; flex-direction: column; gap: 8px; }
+    .rec-jam-head { display: flex; justify-content: space-between; align-items: center; gap: 8px; }
+    .rec-jam-title-wrap { display: flex; align-items: baseline; gap: 8px; min-width: 0; flex: 1; }
+    .rec-jam-title { font-family: var(--font-mono); font-size: 9.5px; letter-spacing: 0.12em; color: var(--fg); font-weight: 500; flex-shrink: 0; }
+    .rec-export-row { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+    .rec-preview { width: 100%; max-height: 120px; border: 1px solid var(--line); display: block; background: #fff; }
+
+    /* MIXER SCREEN: VERTICAL FADER BANK + 4-TRACK CAPTURE + GLOBAL/SEND FX */
     .mix-transport-bar { display: flex; justify-content: space-between; align-items: center; border-bottom: 1px solid var(--line); padding-bottom: 10px; gap: 6px; flex-shrink: 0; }
     .mix-transport-btns { display: flex; align-items: center; gap: 4px; }
     .mix-transport-right { display: flex; align-items: center; gap: 6px; }
@@ -161,6 +165,23 @@
     .mix-cap-len-wrap { display: flex; align-items: center; gap: 4px; }
     .mix-export-strip { display: none; justify-content: space-between; align-items: center; border-bottom: 1px solid var(--line); padding-bottom: 8px; gap: 8px; flex-shrink: 0; }
     .mix-export-strip.visible { display: flex; }
+
+    /* 4 VERTICAL PERFORMANCE FADERS */
+    .fader-bank { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; padding: 2px 0 8px; border-bottom: 1px solid var(--line); flex-shrink: 0; }
+    .fader-col { display: flex; flex-direction: column; align-items: center; gap: 6px; padding: 7px 5px; border: 1px solid var(--line); transition: opacity 0.15s ease, border-color 0.15s ease; }
+    .fader-col.loaded { border-color: var(--line-strong); }
+    .fader-col.empty { opacity: 0.42; }
+    .fader-top { width: 100%; display: flex; justify-content: space-between; align-items: baseline; padding: 0 2px; }
+    .fader-name { font-family: var(--font-mono); font-size: 9.5px; letter-spacing: 0.12em; color: var(--fg); font-weight: 500; }
+    .fader-val { font-family: var(--font-mono); font-size: 8.5px; color: var(--muted); font-variant-numeric: tabular-nums; }
+    .vslider-track { position: relative; width: 100%; height: 124px; margin: 6px 0; display: flex; justify-content: center; touch-action: none; cursor: pointer; }
+    .vslider-rail { position: relative; width: 2px; height: 100%; background: var(--line-strong); pointer-events: none; }
+    .vslider-fill { position: absolute; bottom: 0; left: 50%; transform: translateX(-50%); width: 4px; height: 0%; background: var(--fg); pointer-events: none; }
+    .vslider-thumb { position: absolute; left: 50%; bottom: 0%; width: 30px; height: 12px; background: var(--bg); border: 1px solid var(--fg); transform: translate(-50%, 50%); pointer-events: none; }
+    .vslider-thumb::after { content: ""; position: absolute; left: 5px; right: 5px; top: 50%; height: 1px; background: var(--fg); transform: translateY(-50%); }
+    .fader-btns { width: 100%; display: grid; grid-template-columns: 1fr 1fr; gap: 4px; }
+    .fader-btns .micro-btn { padding: 4px 0; text-align: center; }
+
     .tracks-list { display: flex; flex-direction: column; gap: 9px; flex-shrink: 0; }
     .track-card { border: 1px solid var(--line); padding: 9px 10px; display: flex; flex-direction: column; gap: 6px; transition: border-color 0.15s ease; }
     .track-card.loaded { border-color: var(--line-strong); }
@@ -170,15 +191,17 @@
     .track-id { font-family: var(--font-mono); font-size: 10px; letter-spacing: 0.15em; color: var(--fg); font-weight: 500; flex-shrink: 0; }
     .track-meta { font-family: var(--font-mono); font-size: 8.5px; color: var(--muted); letter-spacing: 0.05em; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
     .track-subrow { display: flex; justify-content: space-between; align-items: center; gap: 6px; }
-    .track-sliders-3 { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 10px; }
-    .track-card .label-txt { font-size: 8px; letter-spacing: 0.09em; }
+    .track-sliders-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+    .track-card .label-txt { font-size: 8.5px; letter-spacing: 0.10em; }
     .track-card .slider-val { font-size: 8.5px; }
-    .track-card .slider-track { height: 20px; }
+    .track-card .slider-track { height: 22px; }
     .punch-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; flex-shrink: 0; }
     .punch-pad { background: var(--bg); border: 1px solid var(--line-strong); color: var(--fg); font-family: var(--font-mono); font-size: 8.5px; letter-spacing: 0.10em; padding: 11px 4px; text-align: center; cursor: pointer; touch-action: none; transition: background 0.08s ease, color 0.08s ease, border-color 0.08s ease; }
     .punch-pad.active { background: var(--fg); color: var(--bg); border-color: var(--fg); }
     .fx-grid { display: flex; flex-direction: column; gap: 10px; flex-shrink: 0; }
     .fx-grid.bypassed { opacity: 0.45; transition: opacity 0.18s ease; }
+    .fx-subhead { display: flex; justify-content: space-between; align-items: baseline; border-bottom: 1px solid var(--line); padding: 4px 0; font-family: var(--font-mono); font-size: 8.5px; letter-spacing: 0.14em; color: var(--fg); }
+    .fx-subnote { color: var(--muted); font-size: 8px; letter-spacing: 0.08em; }
     .mix-bottom-actions { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; flex-shrink: 0; }
   </style>
 </head>
@@ -354,40 +377,12 @@
                   <span id="recBtnLabel">RECORD JAM</span>
                 </button>
               </div>
-              <video class="rec-preview" id="recPreview" controls playsinline></video>
-              <div class="rec-export-wrap" id="recExportWrap">
-                <div class="rec-export-row">
-                  <span class="slider-val" id="recMeta">—</span>
-                  <div class="preset-actions">
-                    <select class="minimal-select" id="commitSlotSelect" style="font-size:9px;">
-                      <option value="0">T01</option>
-                      <option value="1">T02</option>
-                      <option value="2">T03</option>
-                      <option value="3">T04</option>
-                    </select>
-                    <button class="micro-btn" id="commitStemBtn">COMMIT STEM</button>
-                  </div>
-                </div>
-                <div class="rec-export-row">
-                  <span class="label-txt" style="font-size:9px;">Video + Audio</span>
-                  <div class="preset-actions">
-                    <button class="micro-btn" id="recSaveMp4Btn">SAVE MP4</button>
-                    <button class="micro-btn" id="recShareMp4Btn">SHARE</button>
-                  </div>
-                </div>
-                <div class="rec-export-row">
-                  <span class="label-txt" style="font-size:9px;">Audio Only</span>
-                  <div class="preset-actions">
-                    <button class="micro-btn" id="recSaveWavBtn">SAVE WAV</button>
-                    <button class="micro-btn" id="recShareWavBtn">SHARE</button>
-                  </div>
-                </div>
-              </div>
+              <div class="rec-jams-list" id="recJamsList"></div>
             </div>
           </div>
         </section>
 
-        <!-- PAGE 05: MIX (FINAL JAM TRANSPORT + 4 TRACKS + PERFORMANCE FX) -->
+        <!-- PAGE 05: MIX (VERTICAL FADERS + 4 TRACKS + GLOBAL/SEND FX) -->
         <section class="page scroll-flow" data-page-index="4" id="mixPage">
           <div class="mix-transport-bar">
             <div class="mix-transport-btns">
@@ -425,10 +420,13 @@
             <span class="slider-val" id="mixStatus">READY</span>
           </div>
 
+          <!-- 4 VERTICAL PERFORMANCE FADERS -->
+          <div class="fader-bank" id="mixFaderBank"></div>
+
           <div class="tracks-list" id="tracksList"></div>
 
           <div class="synth-divider" style="display:flex;justify-content:space-between;align-items:center;">
-            <span>PUNCH-IN FX (HOLD)</span>
+            <span>PUNCH-IN FX (HOLD · GLOBAL)</span>
             <span id="fxModeReadout">BYPASSED</span>
           </div>
           <div class="punch-grid" id="punchGrid">
@@ -445,6 +443,16 @@
             <button class="micro-btn" id="fxEnableBtn">FX: OFF</button>
           </div>
           <div class="fx-grid bypassed" id="fxSection">
+            <div class="fx-subhead">
+              <span>GLOBAL FX</span>
+              <span class="fx-subnote">ENTIRE MIX</span>
+            </div>
+            <div id="fxGlobalSliders" class="fx-grid"></div>
+
+            <div class="fx-subhead" style="margin-top:4px;">
+              <span>SEND FX</span>
+              <span class="fx-subnote">USES TRACK SEND</span>
+            </div>
             <div class="select-row" style="padding-bottom:8px;">
               <span class="label-txt">Dub Delay Div</span>
               <select class="minimal-select" id="delayDivSelect">
@@ -454,7 +462,7 @@
                 <option value="1.5">3/8</option>
               </select>
             </div>
-            <div id="fxSliders" class="fx-grid"></div>
+            <div id="fxSendSliders" class="fx-grid"></div>
           </div>
 
           <div class="mix-bottom-actions">
@@ -495,30 +503,31 @@
         { id: "random", name: "RANDOM" }
       ];
 
+      /* STRAIGHT, SIMPLE DEFAULT ARP (0 RESTS, 0 TIES, 1 OCTAVE, 0 JUMPS, 100% PROB) */
       const ARP_PARAMS = [
         { id: "noteCount", label: "Chord Notes",   val: 0.333, fmt: v => `${Math.round(2 + v * 6)} N` },
-        { id: "octaves",   label: "Octave Span",   val: 0.333, fmt: v => `${Math.round(1 + v * 3)} OCT` },
+        { id: "octaves",   label: "Octave Span",   val: 0.00,  fmt: v => `${Math.round(1 + v * 3)} OCT` },
         { id: "stepLen",   label: "Step Length",   val: 0.467, fmt: v => `${Math.round(2 + v * 30)} ST` },
-        { id: "gateLen",   label: "Gate Length",   val: 0.56,  fmt: v => `${Math.round((0.08 + v * 0.92) * 100)}%` },
-        { id: "swing",     label: "Swing",         val: 0.0,   fmt: v => `${Math.round((0.50 + v * 0.25) * 100)}%` },
-        { id: "rests",     label: "Rests",         val: 0.15,  fmt: v => `${Math.round(v * 80)}%` },
-        { id: "ties",      label: "Ties",          val: 0.14,  fmt: v => `${Math.round(v * 80)}%` },
-        { id: "prob",      label: "Probability",   val: 0.92,  fmt: v => `${Math.round(v * 100)}%` },
+        { id: "gateLen",   label: "Gate Length",   val: 0.46,  fmt: v => `${Math.round((0.08 + v * 0.92) * 100)}%` },
+        { id: "swing",     label: "Swing",         val: 0.00,  fmt: v => `${Math.round((0.50 + v * 0.25) * 100)}%` },
+        { id: "rests",     label: "Rests",         val: 0.00,  fmt: v => `${Math.round(v * 80)}%` },
+        { id: "ties",      label: "Ties",          val: 0.00,  fmt: v => `${Math.round(v * 80)}%` },
+        { id: "prob",      label: "Probability",   val: 1.00,  fmt: v => `${Math.round(v * 100)}%` },
         { id: "octShift",  label: "Octave Shift",  val: 0.50,  bipolarMark: true, fmt: v => { const o = Math.round((v - 0.5) * 4); return `${o > 0 ? "+" : ""}${o} OCT`; } },
-        { id: "octJump",   label: "Step Oct Jump", val: 0.15,  fmt: v => `${Math.round(v * 100)}%` }
+        { id: "octJump",   label: "Step Oct Jump", val: 0.00,  fmt: v => `${Math.round(v * 100)}%` }
       ];
 
-      /* ALL PERFORMANCE FX ZERO BY DEFAULT, DJ FILTER AT FLAT (0.50) */
+      /* GLOBAL FX FIRST, SEND FX SECOND (ALL ZERO / FLAT BY DEFAULT) */
       const FX_PARAMS = [
-        { id: "djFilter",  label: "DJ Filter",    val: 0.50, bipolar: true, fmt: v => Math.abs(v - 0.5) < 0.03 ? "FLAT" : v < 0.5 ? `LP ${Math.round(90 * Math.pow(190, v / 0.47))} Hz` : `HP ${Math.round(25 * Math.pow(240, (v - 0.53) / 0.47))} Hz` },
-        { id: "djRes",     label: "Filter Res",   val: 0.00, fmt: v => `${(0.7 + v * 7.5).toFixed(1)}` },
-        { id: "delayMix",  label: "Dub Delay",    val: 0.00, fmt: v => `${Math.round(v * 100)}%` },
-        { id: "delayFb",   label: "Delay FB",     val: 0.00, fmt: v => `${Math.round(v * 85)}%` },
-        { id: "reverbMix", label: "Space Reverb", val: 0.00, fmt: v => `${Math.round(v * 100)}%` },
-        { id: "reverbDec", label: "Space Size",   val: 0.00, fmt: v => `${Math.round(v * 100)}%` },
-        { id: "tapeDrive", label: "Tape Drive",   val: 0.00, fmt: v => `${Math.round(v * 100)}%` },
-        { id: "lofiCrush", label: "Lo-Fi Crush",  val: 0.00, fmt: v => `${Math.round(v * 100)}%` },
-        { id: "beatPump",  label: "Beat Pump",    val: 0.00, fmt: v => `${Math.round(v * 100)}%` }
+        { id: "djFilter",  section: "global", label: "DJ Filter",    val: 0.50, bipolar: true, fmt: v => Math.abs(v - 0.5) < 0.03 ? "FLAT" : v < 0.5 ? `LP ${Math.round(90 * Math.pow(190, v / 0.47))} Hz` : `HP ${Math.round(25 * Math.pow(240, (v - 0.53) / 0.47))} Hz` },
+        { id: "djRes",     section: "global", label: "Filter Res",   val: 0.00, fmt: v => `${(0.7 + v * 7.5).toFixed(1)}` },
+        { id: "tapeDrive", section: "global", label: "Tape Drive",   val: 0.00, fmt: v => `${Math.round(v * 100)}%` },
+        { id: "lofiCrush", section: "global", label: "Lo-Fi Crush",  val: 0.00, fmt: v => `${Math.round(v * 100)}%` },
+        { id: "beatPump",  section: "global", label: "Beat Pump",    val: 0.00, fmt: v => `${Math.round(v * 100)}%` },
+        { id: "delayMix",  section: "send",   label: "Dub Delay",    val: 0.00, fmt: v => `${Math.round(v * 100)}%` },
+        { id: "delayFb",   section: "send",   label: "Delay FB",     val: 0.00, fmt: v => `${Math.round(v * 85)}%` },
+        { id: "reverbMix", section: "send",   label: "Space Reverb", val: 0.00, fmt: v => `${Math.round(v * 100)}%` },
+        { id: "reverbDec", section: "send",   label: "Space Size",   val: 0.00, fmt: v => `${Math.round(v * 100)}%` }
       ];
 
       const RATIO_STOPS = [0.25, 0.5, 0.75, 1.0, 1.25, 1.5, 2.0, 2.5, 3.0, 4.0];
@@ -671,7 +680,6 @@
         modOffsets: {}
       };
 
-      /* 4 TRACKS ONLY (NO LIVE LAYER), ALL SENDS = 0, TILT = FLAT (0.50) */
       const tracks = Array.from({ length: 4 }, (_, i) => ({
         id: i, name: `T0${i + 1}`, label: "", buffer: null, bars: 0, isFreeLen: false,
         recBpm: 118, mode: "lock", phaseDrift: 0, gain: 0.85, tilt: 0.50, send: 0.00,
@@ -679,6 +687,7 @@
         playStartTime: 0, playOffset: 0, playRate: 1, pausedOffset: 0
       }));
       const punch = { stut8: false, stut16: false, tapeStop: false, dubThrow: false, hpDrop: false, washFreeze: false };
+      let wasDubThrowing = false, wasWashFreezing = false;
 
       function initSteps() {
         state.steps = Array.from({ length: 64 }, () => ({ pitch: Math.random(), gateVal: Math.random() }));
@@ -830,6 +839,15 @@
         saveSessionTimer = setTimeout(saveSessionState, 220);
       }
 
+      function isOldDefaultArp(ap) {
+        return ap &&
+          Math.abs((ap.octaves ?? -1) - 0.333) < 0.002 &&
+          Math.abs((ap.rests ?? -1) - 0.15) < 0.002 &&
+          Math.abs((ap.ties ?? -1) - 0.14) < 0.002 &&
+          Math.abs((ap.prob ?? -1) - 0.92) < 0.002 &&
+          Math.abs((ap.octJump ?? -1) - 0.15) < 0.002;
+      }
+
       function restoreSessionState() {
         try {
           const raw = localStorage.getItem(SESSION_KEY);
@@ -864,7 +882,7 @@
             if (Array.isArray(p.arp.stepSeeds) && p.arp.stepSeeds.length === 64) {
               state.arp.stepSeeds = p.arp.stepSeeds.map(s => ({ ...s }));
             }
-            if (p.arp.params) {
+            if (p.arp.params && !isOldDefaultArp(p.arp.params)) {
               ARP_PARAMS.forEach(ap => {
                 if (Number.isFinite(p.arp.params[ap.id])) ap.val = Math.max(0, Math.min(1, p.arp.params[ap.id]));
               });
@@ -942,6 +960,7 @@
         }
         if (anyTrackRestored) {
           updateTopTransportUI();
+          renderMixerFaderBank();
           renderMixerTracks();
           if (ctx) syncAllMixerChannels(ctx.currentTime);
         }
@@ -1054,7 +1073,6 @@
       let masterSyncGate = null, masterTapControl = { setActive: () => {} };
       let masterCapture = { active: false, chunksL: [], chunksR: [], chunksSync: [] };
 
-      let lastRecordedStem = null, lastRecordedMaster = null;
       let workletReadyPromise = Promise.resolve();
       let lastSentCrushAmt = -1;
       let lastSentStutState = { wantStut: false, loopLen: 4096, enabled: false };
@@ -1096,12 +1114,23 @@ class StutLoopProcessor extends AudioWorkletProcessor {
     this.maxSamples = Math.ceil(sampleRate * 1.5);
     this.bufL = new Float32Array(this.maxSamples);
     this.bufR = new Float32Array(this.maxSamples);
-    this.writePos = 0; this.frozen = false; this.readPos = 0;
-    this.loopLen = 4096; this.wantStut = false; this.enabled = false; this.targetLoopLen = 4096;
+    this.writePos = 0;
+    this.frozen = false;
+    this.startIdx = 0;
+    this.readPos = 0;
+    this.loopLen = 4096;
+    this.wantStut = false;
+    this.enabled = false;
+    this.targetLoopLen = 4096;
+    this.stutMix = 0.0;
+    this.fadeInStep = 1 / Math.max(64, Math.floor(sampleRate * 0.005));
+    this.fadeOutStep = 1 / Math.max(64, Math.floor(sampleRate * 0.010));
     this.port.onmessage = (e) => {
       if (typeof e.data.enabled === "boolean") this.enabled = e.data.enabled;
       if (typeof e.data.wantStut === "boolean") this.wantStut = e.data.wantStut;
-      if (typeof e.data.loopLen === "number") this.targetLoopLen = Math.max(256, Math.min(this.maxSamples - 1, e.data.loopLen | 0));
+      if (typeof e.data.loopLen === "number") {
+        this.targetLoopLen = Math.max(256, Math.min(this.maxSamples - 512, e.data.loopLen | 0));
+      }
     };
   }
   process(inputs, outputs) {
@@ -1110,29 +1139,57 @@ class StutLoopProcessor extends AudioWorkletProcessor {
     const outL = out[0], outR = out[1] || out[0];
     const inL = inp && inp[0] ? inp[0] : null, inR = inp && inp[1] ? inp[1] : inL;
     if (!inL) { outL.fill(0); if (out[1]) outR.fill(0); return true; }
-    if (!this.enabled) {
-      this.frozen = false;
-      outL.set(inL); if (out[1]) outR.set(inR);
-      return true;
-    }
-    if (this.wantStut && !this.frozen) { this.loopLen = this.targetLoopLen; this.readPos = 0; this.frozen = true; }
-    else if (!this.wantStut) { this.frozen = false; }
+
     const maxS = this.maxSamples;
-    if (!this.frozen) {
-      for (let i = 0; i < outL.length; i++) {
-        const sL = inL[i], sR = inR[i];
-        this.bufL[this.writePos] = sL; this.bufR[this.writePos] = sR;
+    const activeWant = this.enabled && this.wantStut;
+
+    if (activeWant && !this.frozen) {
+      this.loopLen = this.targetLoopLen;
+      this.startIdx = (this.writePos - this.loopLen + maxS) % maxS;
+      this.readPos = 0;
+      this.frozen = true;
+    }
+
+    const len = this.loopLen;
+    const seamFade = Math.min(192, len >> 3);
+
+    for (let i = 0; i < outL.length; i++) {
+      const dryL = inL[i], dryR = inR[i];
+      if (!this.frozen) {
+        this.bufL[this.writePos] = dryL;
+        this.bufR[this.writePos] = dryR;
         this.writePos = (this.writePos + 1) % maxS;
-        outL[i] = sL; if (out[1]) outR[i] = sR;
-      }
-    } else {
-      const len = this.loopLen, startIdx = (this.writePos - len + maxS) % maxS;
-      for (let i = 0; i < outL.length; i++) {
-        const idx = (startIdx + this.readPos) % maxS;
-        const fade = Math.min(1, this.readPos / 64, (len - 1 - this.readPos) / 64);
-        outL[i] = this.bufL[idx] * fade;
-        if (out[1]) outR[i] = this.bufR[idx] * fade;
+        outL[i] = dryL;
+        if (out[1]) outR[i] = dryR;
+      } else {
+        if (activeWant) {
+          this.stutMix = Math.min(1.0, this.stutMix + this.fadeInStep);
+        } else {
+          this.stutMix = Math.max(0.0, this.stutMix - this.fadeOutStep);
+        }
+
+        const idx = (this.startIdx + this.readPos) % maxS;
+        let loopL = this.bufL[idx];
+        let loopR = this.bufR[idx];
+
+        const rem = len - 1 - this.readPos;
+        if (rem < seamFade && seamFade > 0) {
+          const alpha = (seamFade - rem) / seamFade;
+          const preIdx = (this.startIdx - 1 - rem + maxS) % maxS;
+          loopL = loopL * (1 - alpha) + this.bufL[preIdx] * alpha;
+          loopR = loopR * (1 - alpha) + this.bufR[preIdx] * alpha;
+        }
+
+        const m = this.stutMix;
+        outL[i] = dryL * (1 - m) + loopL * m;
+        if (out[1]) outR[i] = dryR * (1 - m) + loopR * m;
+
         this.readPos = (this.readPos + 1) % len;
+
+        if (!activeWant && this.stutMix <= 0.0001) {
+          this.stutMix = 0.0;
+          this.frozen = false;
+        }
       }
     }
     return true;
@@ -1340,8 +1397,15 @@ registerProcessor("pcm-tap-processor", PcmTapProcessor);
         dryBus.connect(fxChainDryIn);
         fxSendBus.connect(fxChainSendIn);
 
-        // 1. Dub Delay (default 0)
+        const dryToMixGain = ctx.createGain(); dryToMixGain.gain.value = 1.0;
+        fxChainDryIn.connect(dryToMixGain);
+
+        // 1. Dub Delay (Send FX + Punch-In Dub Throw tap from entire dry mix)
         const delayIn = ctx.createGain();
+        const punchDelayThrowGain = ctx.createGain(); punchDelayThrowGain.gain.value = 0.0;
+        fxChainDryIn.connect(punchDelayThrowGain);
+        punchDelayThrowGain.connect(delayIn);
+
         const delayNode = ctx.createDelay(2.5); delayNode.delayTime.value = (60 / state.tempo) * state.delayDiv;
         const delayLp = ctx.createBiquadFilter(); delayLp.type = "lowpass"; delayLp.frequency.value = 2600;
         const delayHp = ctx.createBiquadFilter(); delayHp.type = "highpass"; delayHp.frequency.value = 130;
@@ -1353,8 +1417,12 @@ registerProcessor("pcm-tap-processor", PcmTapProcessor);
         delayNode.connect(delayLp); delayLp.connect(delayHp); delayHp.connect(delaySat);
         delaySat.connect(delayFb); delayFb.connect(delayNode); delaySat.connect(delayWet);
 
-        // 2. Capped Space Reverb (default 0)
+        // 2. Capped Space Reverb (Send FX + Punch-In Wash Freeze tap from entire dry mix)
         const revInGain = ctx.createGain(); revInGain.gain.value = 1.0;
+        const punchRevThrowGain = ctx.createGain(); punchRevThrowGain.gain.value = 0.0;
+        fxChainDryIn.connect(punchRevThrowGain);
+        punchRevThrowGain.connect(revInGain);
+
         const revHp = ctx.createBiquadFilter(); revHp.type = "highpass"; revHp.frequency.value = 180;
         const revTimes = [0.0297, 0.0371, 0.0453, 0.0569];
         const revFbGains = [], revLpNodes = [];
@@ -1369,17 +1437,17 @@ registerProcessor("pcm-tap-processor", PcmTapProcessor);
           const lp = ctx.createBiquadFilter(); lp.type = "lowpass"; lp.frequency.value = 3400 - idx * 250;
           const fb = ctx.createGain(); fb.gain.value = 0.22;
           revHp.connect(d); d.connect(lp); lp.connect(fb); fb.connect(d);
-          const outG = ctx.createGain(); outG.gain.value = 0.32;
+          const outG = ctx.createGain(); outG.gain.value = 0.34;
           lp.connect(outG); outG.connect(revMerger, 0, idx % 2);
           revFbGains.push(fb); revLpNodes.push(lp);
         });
         revMerger.connect(revClampPre); revClampPre.connect(revClamp); revClamp.connect(revWet);
 
-        // 3. Mix Sum
+        // 3. Global Mix Sum
         const mixSum = ctx.createGain();
-        fxChainDryIn.connect(mixSum); delayWet.connect(mixSum); revWet.connect(mixSum);
+        dryToMixGain.connect(mixSum); delayWet.connect(mixSum); revWet.connect(mixSum);
 
-        // 4. Tape Drive (default 0)
+        // 4. Global Tape Drive
         const tapeDry = ctx.createGain(); tapeDry.gain.value = 1.0;
         const tapePre = ctx.createGain(); tapePre.gain.value = 1.0;
         const tapeShape = ctx.createWaveShaper(); tapeShape.curve = makeSoftClipCurve(2.4, 2049); tapeShape.oversample = "2x";
@@ -1388,7 +1456,7 @@ registerProcessor("pcm-tap-processor", PcmTapProcessor);
         mixSum.connect(tapeDry); tapeDry.connect(tapeSum);
         mixSum.connect(tapePre); tapePre.connect(tapeShape); tapeShape.connect(tapeWet); tapeWet.connect(tapeSum);
 
-        // 5. Lo-Fi Crush & Stutter (default 0)
+        // 5. Global Lo-Fi Crush & Stutter
         const crushDry = ctx.createGain(); crushDry.gain.value = 1.0;
         const crushIn = ctx.createGain(); crushIn.gain.value = 1.0;
         const crushWet = ctx.createGain(); crushWet.gain.value = 0.0;
@@ -1400,7 +1468,7 @@ registerProcessor("pcm-tap-processor", PcmTapProcessor);
         const stutIn = ctx.createGain(), stutOut = ctx.createGain();
         crushSum.connect(stutIn); stutIn.connect(stutOut);
 
-        // 6. DJ Filter + Pump (default FLAT / 0)
+        // 6. Global DJ Filter + Pump
         const djLp = ctx.createBiquadFilter(); djLp.type = "lowpass"; djLp.frequency.value = 18500; djLp.Q.value = 0.7;
         const djHp = ctx.createBiquadFilter(); djHp.type = "highpass"; djHp.frequency.value = 20; djHp.Q.value = 0.7;
         const pumpGain = ctx.createGain(); pumpGain.gain.value = 1.0;
@@ -1408,7 +1476,8 @@ registerProcessor("pcm-tap-processor", PcmTapProcessor);
         pumpGain.connect(fxWetOutGain); fxWetOutGain.connect(destOut);
 
         fxNodes = {
-          fxBypassGain, fxChainDryIn, fxChainSendIn, fxWetOutGain,
+          fxBypassGain, fxChainDryIn, fxChainSendIn, fxWetOutGain, dryToMixGain,
+          punchDelayThrowGain, punchRevThrowGain,
           delayNode, delayFb, delayWet,
           revInGain, revHp, revFbGains, revLpNodes, revWet,
           tapeDry, tapePre, tapeWet,
@@ -1511,7 +1580,7 @@ registerProcessor("pcm-tap-processor", PcmTapProcessor);
           btn.textContent = state.masterFxActive ? "FX: ON" : "FX: OFF";
           btn.classList.toggle("active", state.masterFxActive);
         }
-        if (modeReadout) modeReadout.textContent = state.masterFxActive ? "FINAL JAM LIVE" : "BYPASSED";
+        if (modeReadout) modeReadout.textContent = state.masterFxActive ? "ACTIVE" : "BYPASSED";
         if (fxSection) fxSection.classList.toggle("bypassed", !state.masterFxActive);
       }
 
@@ -1525,6 +1594,11 @@ registerProcessor("pcm-tap-processor", PcmTapProcessor);
         fxNodes.fxWetOutGain.gain.setTargetAtTime(active ? 1.0 : 0.0, t, 0.015);
 
         if (!active) {
+          wasDubThrowing = false;
+          wasWashFreezing = false;
+          fxNodes.punchDelayThrowGain.gain.setTargetAtTime(0.0, t, 0.015);
+          fxNodes.punchRevThrowGain.gain.setTargetAtTime(0.0, t, 0.015);
+          fxNodes.dryToMixGain.gain.setTargetAtTime(1.0, t, 0.020);
           if (fxNodes.stutWorklet && lastSentStutState.enabled) {
             lastSentStutState = { wantStut: false, loopLen: 4096, enabled: false };
             fxNodes.stutWorklet.port.postMessage(lastSentStutState);
@@ -1537,24 +1611,53 @@ registerProcessor("pcm-tap-processor", PcmTapProcessor);
           return;
         }
 
+        // 1. Dub Delay + Punch-In Dub Throw
         const dTime = Math.max(0.04, Math.min(2.2, (60 / state.tempo) * state.delayDiv));
         fxNodes.delayNode.delayTime.setTargetAtTime(dTime, t, 0.045);
-        fxNodes.delayWet.gain.setTargetAtTime(punch.dubThrow ? Math.max(0.62, getFxParam("delayMix")) : getFxParam("delayMix"), t, tc);
-        fxNodes.delayFb.gain.setTargetAtTime(punch.dubThrow ? 0.80 : getFxParam("delayFb") * 0.84, t, tc);
 
-        const freeze = punch.washFreeze;
-        fxNodes.revInGain.gain.setTargetAtTime(freeze ? 0.24 : 1.0, t, tc);
-        fxNodes.revHp.frequency.setTargetAtTime(freeze ? 290 : 180, t, tc);
-        fxNodes.revWet.gain.setTargetAtTime(freeze ? 0.56 : getFxParam("reverbMix"), t, tc);
-        const rDec = freeze ? 0.79 : 0.22 + getFxParam("reverbDec") * 0.56;
-        fxNodes.revFbGains.forEach(fb => fb.gain.setTargetAtTime(rDec, t, tc));
-        fxNodes.revLpNodes.forEach((lp, idx) => lp.frequency.setTargetAtTime(freeze ? (2100 - idx * 140) : (3400 - idx * 250), t, tc));
+        if (punch.dubThrow) {
+          wasDubThrowing = true;
+          fxNodes.punchDelayThrowGain.gain.setTargetAtTime(0.90, t, 0.012);
+          fxNodes.delayWet.gain.setTargetAtTime(Math.max(0.82, getFxParam("delayMix")), t, 0.015);
+          fxNodes.delayFb.gain.setTargetAtTime(Math.max(0.76, getFxParam("delayFb") * 0.84), t, 0.015);
+        } else {
+          fxNodes.punchDelayThrowGain.gain.setTargetAtTime(0.0, t, 0.015);
+          const dubTau = wasDubThrowing ? 0.55 : tc;
+          wasDubThrowing = false;
+          fxNodes.delayWet.gain.setTargetAtTime(getFxParam("delayMix"), t, dubTau);
+          fxNodes.delayFb.gain.setTargetAtTime(getFxParam("delayFb") * 0.84, t, dubTau);
+        }
 
+        // 2. Space Reverb + Punch-In Wash Freeze
+        if (punch.washFreeze) {
+          wasWashFreezing = true;
+          fxNodes.punchRevThrowGain.gain.setTargetAtTime(0.92, t, 0.018);
+          fxNodes.dryToMixGain.gain.setTargetAtTime(0.38, t, 0.045);
+          fxNodes.revInGain.gain.setTargetAtTime(1.0, t, 0.018);
+          fxNodes.revHp.frequency.setTargetAtTime(240, t, tc);
+          fxNodes.revWet.gain.setTargetAtTime(Math.max(0.88, getFxParam("reverbMix")), t, 0.018);
+          fxNodes.revFbGains.forEach(fb => fb.gain.setTargetAtTime(0.93, t, 0.020));
+          fxNodes.revLpNodes.forEach((lp, idx) => lp.frequency.setTargetAtTime(2350 - idx * 140, t, tc));
+        } else {
+          fxNodes.punchRevThrowGain.gain.setTargetAtTime(0.0, t, 0.020);
+          fxNodes.dryToMixGain.gain.setTargetAtTime(1.0, t, 0.060);
+          const washTau = wasWashFreezing ? 0.45 : tc;
+          wasWashFreezing = false;
+          fxNodes.revInGain.gain.setTargetAtTime(1.0, t, tc);
+          fxNodes.revHp.frequency.setTargetAtTime(180, t, tc);
+          fxNodes.revWet.gain.setTargetAtTime(getFxParam("reverbMix"), t, washTau);
+          const rDec = 0.22 + getFxParam("reverbDec") * 0.56;
+          fxNodes.revFbGains.forEach(fb => fb.gain.setTargetAtTime(rDec, t, washTau));
+          fxNodes.revLpNodes.forEach((lp, idx) => lp.frequency.setTargetAtTime(3400 - idx * 250, t, tc));
+        }
+
+        // 3. Global Tape Drive
         const drive = getFxParam("tapeDrive");
         fxNodes.tapeDry.gain.setTargetAtTime(1 - drive * 0.7, t, tc);
         fxNodes.tapeWet.gain.setTargetAtTime(drive * 0.85, t, tc);
         fxNodes.tapePre.gain.setTargetAtTime(1 + drive * 1.4, t, tc);
 
+        // 4. Global Lo-Fi Crush
         const crush = getFxParam("lofiCrush");
         fxNodes.crushDry.gain.setTargetAtTime(1 - crush * 0.85, t, tc);
         fxNodes.crushWet.gain.setTargetAtTime(crush * 0.90, t, tc);
@@ -1563,6 +1666,7 @@ registerProcessor("pcm-tap-processor", PcmTapProcessor);
           fxNodes.crushWorklet.port.postMessage({ amt: crush });
         }
 
+        // 5. Global Stutter
         if (fxNodes.stutWorklet) {
           const wantStut = punch.stut8 || punch.stut16;
           const div = punch.stut16 ? 0.25 : 0.5;
@@ -1573,6 +1677,7 @@ registerProcessor("pcm-tap-processor", PcmTapProcessor);
           }
         }
 
+        // 6. Global DJ Filter & Punch Overrides
         const dj = getFxParam("djFilter"), q = 0.7 + getFxParam("djRes") * 7.5;
         if (punch.tapeStop) {
           fxNodes.djLp.frequency.setTargetAtTime(280, t, 0.14); fxNodes.djLp.Q.setTargetAtTime(1.1, t, tc);
@@ -1634,7 +1739,6 @@ registerProcessor("pcm-tap-processor", PcmTapProcessor);
         const engineCeiling = ctx.createWaveShaper(); engineCeiling.curve = makeSafetyClipCurve(4097); engineCeiling.oversample = "2x";
         const engineOut = ctx.createGain(); engineOut.gain.value = 2.0;
 
-        /* SIMPLE LIVE OUTPUT KILL SWITCH (NO LIVE LAYER STRIP ON MIXER) */
         const liveOutputGate = ctx.createGain();
         liveOutputGate.gain.value = state.liveFeedOn ? 1.0 : 0.0;
 
@@ -2243,7 +2347,7 @@ registerProcessor("pcm-tap-processor", PcmTapProcessor);
               for (let i = 0; i < targetSamples; i++) {
                 const x = recorded[i], y = x - prevIn + 0.995 * prevOut; prevIn = x; prevOut = y; filtered[i] = y; sumSq += y * y;
               }
-              const normGain = Math.min(28, Mathmax(1.2, 0.26 / Math.max(0.004, Math.sqrt(sumSq / targetSamples))));
+              const normGain = Math.min(28, Math.max(1.2, 0.26 / Math.max(0.004, Math.sqrt(sumSq / targetSamples))));
               const buf = ctx.createBuffer(1, targetSamples, ctx.sampleRate), out = buf.getChannelData(0), fadeSamples = Math.min(targetSamples >> 2, 360);
               for (let i = 0; i < targetSamples; i++) out[i] = Math.tanh(filtered[i] * normGain) * 0.92 * Math.min(1, i / fadeSamples, (targetSamples - 1 - i) / fadeSamples);
               granularBuffer = buf; computePeaks(buf); saveBufferToIDB("granular", buf);
@@ -2398,7 +2502,7 @@ registerProcessor("pcm-tap-processor", PcmTapProcessor);
         stopTrackPlayback(tr);
         tr.buffer = null; tr.bars = 0; tr.isFreeLen = false; tr.label = ""; tr.muted = false; tr.solo = false; tr.pausedOffset = 0;
         deleteBufferFromIDB(`track-${idx}`);
-        syncAllMixerChannels(); updateTopTransportUI(); renderMixerTracks(); scheduleSessionSave();
+        syncAllMixerChannels(); updateTopTransportUI(); renderMixerFaderBank(); renderMixerTracks(); scheduleSessionSave();
       }
 
       function updateTopTransportUI() {
@@ -2463,7 +2567,6 @@ registerProcessor("pcm-tap-processor", PcmTapProcessor);
             if (state.running) state.audibleBar = barNumForDisplay;
           }, barDelayMs);
 
-          // Stem Capture: waits for Bar 1 to start, finishes cleanly on a bar boundary
           if (stemCapState === "recording") {
             stemCapBarsRecorded++;
             if (stemCapTargetBars > 0 && stemCapBarsRecorded >= stemCapTargetBars) {
@@ -2483,7 +2586,6 @@ registerProcessor("pcm-tap-processor", PcmTapProcessor);
             beginTrackCaptureAt(time);
           }
 
-          // Final Jam Master Recorder
           if (recPhase === "recording" && recTargetBars > 0) {
             recMasterBarsRecorded++;
             if (recMasterBarsRecorded >= recTargetBars) finalizeMasterRecordingAt(time, recTargetBars);
@@ -2498,7 +2600,6 @@ registerProcessor("pcm-tap-processor", PcmTapProcessor);
           }
           if (recPhase === "armed" && isBarOne) beginMasterRecordingAt(time);
 
-          // Trigger synced loop tracks on exact bar boundaries
           tracks.forEach(tr => {
             if (!tr.buffer) return;
             if (tr.mode === "phase" || tr.isFreeLen) {
@@ -2749,7 +2850,6 @@ registerProcessor("pcm-tap-processor", PcmTapProcessor);
       }
 
       function updateTransportReadouts() {
-        // 1. Mix Position Readout (Page 05)
         const posEl = document.getElementById("mixPosReadout");
         if (posEl) {
           let elapsed = 0;
@@ -2760,7 +2860,6 @@ registerProcessor("pcm-tap-processor", PcmTapProcessor);
           if (nextPos !== lastMixPosStr) { lastMixPosStr = nextPos; posEl.textContent = nextPos; }
         }
 
-        // 2. Row 2 Capture Status & Duration Progress Bar
         const capBtn = document.getElementById("capQuickBtn");
         const capTxt = document.getElementById("capQuickText");
         const capFill = document.getElementById("capProgressFill");
@@ -3105,13 +3204,13 @@ registerProcessor("pcm-tap-processor", PcmTapProcessor);
             tr.phaseDrift = 0; tr.muted = false; tr.pausedOffset = 0;
             saveBufferToIDB(`track-${targetIdx}`, buf);
 
-            /* REQ 3: KILL LIVE FEED, ENSURE MIX IS AUDIBLE, AND SWITCH TO MIXER */
             setLiveFeed(false);
             setMixEnabled(true);
             goToPage(4);
 
             syncAllMixerChannels();
             updateTopTransportUI();
+            renderMixerFaderBank();
             scheduleSessionSave();
 
             if (state.running) {
@@ -3144,13 +3243,11 @@ registerProcessor("pcm-tap-processor", PcmTapProcessor);
           return;
         }
         if (stemCapState === "finishing") {
-          // Second tap forces immediate stop as free-length loop
           finalizeTrackCaptureAt(ctx.currentTime, 0, true);
           return;
         }
         if (stemCapState === "finalizing") return;
 
-        // Ensure live synth is audible while capturing a new layer
         if (!state.liveFeedOn) setLiveFeed(true);
 
         stemCapTrackIdx = idx;
@@ -3164,16 +3261,149 @@ registerProcessor("pcm-tap-processor", PcmTapProcessor);
         }
       }
 
-      /* --- FINAL JAM RECORDER --- */
+      /* --- FINAL JAM RECORDER (PERSISTENT LIST ON UTIL PAGE + DELETE) --- */
       let mediaRecorder = null, recChunks = [], recPhase = "idle", recStartTime = 0, recTimerInterval = null;
       let recTargetBars = 0, recMasterBarsRecorded = 0, recUiBar = 0, recSessionBpm = 118, recPendingStartTimer = null, recLabelSnap = "";
-      let recordedBlob = null, recordedUrl = null, recordedExt = "mp4", recordedMime = "video/mp4";
+      let lastRecordedStem = null, lastRecordedMaster = null;
+      let recordedJams = [], jamCounter = 0;
 
       function pickSupportedMime() {
         if (typeof MediaRecorder === "undefined") return "";
         const list = ["video/mp4;codecs=avc1.424028,mp4a.40.2", "video/mp4;codecs=avc1,mp4a.40.2", "video/mp4;codecs=h264,aac", "video/mp4", "audio/mp4", "video/webm;codecs=vp9,opus", "video/webm;codecs=vp8,opus", "video/webm"];
         for (const m of list) { if (MediaRecorder.isTypeSupported(m)) return m; }
         return "";
+      }
+
+      function updateMixExportStrip() {
+        const strip = document.getElementById("mixExportStrip");
+        const meta = document.getElementById("mixExportMeta");
+        if (!strip || !meta) return;
+        if (recordedJams.length > 0) {
+          meta.textContent = `${recordedJams[0].title} · ${recordedJams[0].summary}`;
+          strip.classList.add("visible");
+        } else {
+          strip.classList.remove("visible");
+        }
+      }
+
+      function deleteRecordedJam(jamId) {
+        const idx = recordedJams.findIndex(j => j.id === jamId);
+        if (idx === -1) return;
+        const [removed] = recordedJams.splice(idx, 1);
+        if (removed && removed.url) {
+          try { URL.revokeObjectURL(removed.url); } catch (e) {}
+        }
+        renderRecordedJams();
+        updateMixExportStrip();
+        if (recPhase === "idle") {
+          const supMime = pickSupportedMime();
+          document.getElementById("recStatus").textContent = recordedJams.length > 0
+            ? `SAVED · ${recordedJams.length}`
+            : (supMime ? `READY · ${supMime.includes("webm") ? "WEBM" : "MP4"}` : "NO RECORDER");
+        }
+      }
+
+      function commitJamStemToTrack(jamId, trackIdx) {
+        const jam = recordedJams.find(j => j.id === jamId);
+        if (!jam || !jam.stemResult || !jam.stemResult.buffer) return;
+        const tr = tracks[trackIdx];
+        if (!tr) return;
+        stopTrackPlayback(tr);
+        tr.buffer = jam.stemResult.buffer;
+        tr.bars = jam.stemResult.bars;
+        tr.isFreeLen = jam.stemResult.isFreeLen;
+        tr.recBpm = jam.stemResult.bpm;
+        tr.label = jam.stemResult.label;
+        tr.mode = tr.isFreeLen ? "phase" : "lock";
+        tr.phaseDrift = 0; tr.muted = false; tr.pausedOffset = 0;
+        saveBufferToIDB(`track-${trackIdx}`, tr.buffer);
+        syncAllMixerChannels();
+        updateTopTransportUI();
+        renderMixerFaderBank();
+        renderMixerTracks();
+        scheduleSessionSave();
+        if (state.running && ctx) {
+          if (tr.mode === "phase" || tr.isFreeLen) triggerTrackFreeAtTime(tr, ctx.currentTime + 0.015, 0);
+          else triggerTrackLockAtTime(tr, ctx.currentTime + 0.015, 0);
+        }
+        document.getElementById("recStatus").textContent = `COMMITTED → T0${trackIdx + 1}`;
+      }
+
+      function renderRecordedJams() {
+        const list = document.getElementById("recJamsList");
+        if (!list) return;
+        list.innerHTML = "";
+        const defaultSlot = Math.max(0, tracks.findIndex(t => !t.buffer));
+
+        recordedJams.forEach(jam => {
+          const card = document.createElement("div");
+          card.className = "rec-jam-card";
+          const extLabel = jam.ext.toUpperCase();
+          const stemHtml = jam.stemResult && jam.stemResult.buffer ? `
+            <div class="rec-export-row">
+              <span class="label-txt" style="font-size:9px;">Commit Stem</span>
+              <div class="preset-actions">
+                <select class="minimal-select" data-jam-slot="${jam.id}" style="font-size:9px;">
+                  <option value="0" ${defaultSlot === 0 ? "selected" : ""}>T01</option>
+                  <option value="1" ${defaultSlot === 1 ? "selected" : ""}>T02</option>
+                  <option value="2" ${defaultSlot === 2 ? "selected" : ""}>T03</option>
+                  <option value="3" ${defaultSlot === 3 ? "selected" : ""}>T04</option>
+                </select>
+                <button class="micro-btn" data-jam-commit="${jam.id}">COMMIT</button>
+              </div>
+            </div>` : "";
+          const wavHtml = jam.masterWavBuffer ? `
+            <div class="rec-export-row">
+              <span class="label-txt" style="font-size:9px;">Audio Only</span>
+              <div class="preset-actions">
+                <button class="micro-btn" data-jam-wav="${jam.id}">SAVE WAV</button>
+                <button class="micro-btn" data-jam-share-wav="${jam.id}">SHARE</button>
+              </div>
+            </div>` : "";
+
+          card.innerHTML = `
+            <div class="rec-jam-head">
+              <div class="rec-jam-title-wrap">
+                <span class="rec-jam-title">${jam.title}</span>
+                <span class="preset-meta">${jam.summary}</span>
+              </div>
+              <button class="micro-btn" data-jam-del="${jam.id}">DEL</button>
+            </div>
+            <video class="rec-preview" controls playsinline src="${jam.url}"></video>
+            ${stemHtml}
+            <div class="rec-export-row">
+              <span class="label-txt" style="font-size:9px;">Video + Audio</span>
+              <div class="preset-actions">
+                <button class="micro-btn" data-jam-vid="${jam.id}">SAVE ${extLabel}</button>
+                <button class="micro-btn" data-jam-share-vid="${jam.id}">SHARE</button>
+              </div>
+            </div>
+            ${wavHtml}`;
+          list.appendChild(card);
+        });
+
+        list.querySelectorAll("[data-jam-del]").forEach(b => b.addEventListener("click", () => deleteRecordedJam(Number(b.dataset.jamDel))));
+        list.querySelectorAll("[data-jam-commit]").forEach(b => b.addEventListener("click", () => {
+          const id = Number(b.dataset.jamCommit);
+          const sel = list.querySelector(`[data-jam-slot="${id}"]`);
+          commitJamStemToTrack(id, Number(sel ? sel.value : 0));
+        }));
+        list.querySelectorAll("[data-jam-vid]").forEach(b => b.addEventListener("click", () => {
+          const j = recordedJams.find(x => x.id === Number(b.dataset.jamVid));
+          if (j) downloadBlob(j.blob, `01-05-jam-${String(j.id).padStart(2, "0")}-${getStamp()}.${j.ext}`);
+        }));
+        list.querySelectorAll("[data-jam-share-vid]").forEach(b => b.addEventListener("click", () => {
+          const j = recordedJams.find(x => x.id === Number(b.dataset.jamShareVid));
+          if (j) shareBlob(j.blob, `01-05-jam-${String(j.id).padStart(2, "0")}-${getStamp()}.${j.ext}`, `01—05 ${j.title}`);
+        }));
+        list.querySelectorAll("[data-jam-wav]").forEach(b => b.addEventListener("click", () => {
+          const j = recordedJams.find(x => x.id === Number(b.dataset.jamWav));
+          if (j?.masterWavBuffer) downloadBlob(audioBufferToWavBlob(j.masterWavBuffer), `01-05-jam-${String(j.id).padStart(2, "0")}-${getStamp()}.wav`);
+        }));
+        list.querySelectorAll("[data-jam-share-wav]").forEach(b => b.addEventListener("click", () => {
+          const j = recordedJams.find(x => x.id === Number(b.dataset.jamShareWav));
+          if (j?.masterWavBuffer) shareBlob(audioBufferToWavBlob(j.masterWavBuffer), `01-05-jam-${String(j.id).padStart(2, "0")}-${getStamp()}.wav`, `01—05 ${j.title} WAV`);
+        }));
       }
 
       function createConfiguredMediaRecorder() {
@@ -3195,27 +3425,34 @@ registerProcessor("pcm-tap-processor", PcmTapProcessor);
             master.destConnected = false;
           }
           const finalMime = mr.mimeType || mime || "video/mp4";
-          recordedMime = finalMime.split(";")[0] || "video/mp4";
-          recordedExt = recordedMime.includes("webm") ? "webm" : "mp4";
-          recordedBlob = new Blob(recChunks, { type: recordedMime });
-          if (recordedUrl) URL.revokeObjectURL(recordedUrl);
-          recordedUrl = URL.createObjectURL(recordedBlob);
+          const rMime = finalMime.split(";")[0] || "video/mp4";
+          const rExt = rMime.includes("webm") ? "webm" : "mp4";
+          const blob = new Blob(recChunks, { type: rMime });
+          const url = URL.createObjectURL(blob);
 
-          const preview = document.getElementById("recPreview");
-          preview.src = recordedUrl; preview.classList.add("visible");
+          const sizeMb = (blob.size / (1024 * 1024)).toFixed(2), durSec = Math.max(1, Math.round((performance.now() - recStartTime) / 1000));
+          const summary = `${recTargetBars > 0 ? `${recTargetBars}B · ` : ""}${durSec}S · ${sizeMb} MB`;
+          const id = ++jamCounter;
+          const now = new Date();
+          const tStr = `${String(now.getHours()).padStart(2, "0")}:${String(now.getMinutes()).padStart(2, "0")}:${String(now.getSeconds()).padStart(2, "0")}`;
 
-          const sizeMb = (recordedBlob.size / (1024 * 1024)).toFixed(2), durSec = Math.max(1, Math.round((performance.now() - recStartTime) / 1000));
-          const summary = `${recTargetBars > 0 ? `${recTargetBars}B · ` : "JAM · "}${durSec}S · ${sizeMb} MB`;
-          document.getElementById("recMeta").textContent = summary;
-          document.getElementById("recExportWrap").classList.add("visible");
-          document.getElementById("recStatus").textContent = `READY · ${recordedExt.toUpperCase()}`;
-          document.getElementById("mixExportMeta").textContent = summary;
-          document.getElementById("mixExportStrip").classList.add("visible");
+          recordedJams.unshift({
+            id,
+            title: `JAM ${String(id).padStart(2, "0")} · ${tStr}`,
+            summary,
+            blob,
+            url,
+            ext: rExt,
+            mime: rMime,
+            masterWavBuffer: lastRecordedMaster ? lastRecordedMaster.buffer : null,
+            stemResult: lastRecordedStem ? { ...lastRecordedStem } : null
+          });
+
+          renderRecordedJams();
+          updateMixExportStrip();
+          document.getElementById("recStatus").textContent = `SAVED · ${recordedJams.length}`;
           document.getElementById("mixRecBtn").classList.remove("active", "armed");
           document.getElementById("mixRecBtn").textContent = "REC";
-
-          const emptyIdx = tracks.findIndex(t => !t.buffer);
-          if (emptyIdx !== -1) document.getElementById("commitSlotSelect").value = String(emptyIdx);
           recPhase = "idle";
         };
         return mr;
@@ -3303,7 +3540,7 @@ registerProcessor("pcm-tap-processor", PcmTapProcessor);
         document.getElementById("recPill").classList.remove("active");
         document.getElementById("mixRecBtn").classList.remove("active", "armed");
         document.getElementById("mixRecBtn").textContent = "REC";
-        document.getElementById("recStatus").textContent = "READY";
+        document.getElementById("recStatus").textContent = recordedJams.length > 0 ? `SAVED · ${recordedJams.length}` : "READY";
       }
 
       async function toggleRecording(fromMixFinal = false) {
@@ -3317,11 +3554,7 @@ registerProcessor("pcm-tap-processor", PcmTapProcessor);
 
         if (fromMixFinal && !state.masterFxActive) setMasterFxActive(true);
 
-        document.getElementById("recExportWrap").classList.remove("visible");
-        document.getElementById("recPreview").classList.remove("visible");
-        document.getElementById("mixExportStrip").classList.remove("visible");
-
-        // Final Jam on Mix screen records free-length continuously until stopped
+        // Keep existing recorded jams visible on Utility page!
         recTargetBars = (!fromMixFinal && state.running && state.capLen !== "free") ? Number(state.capLen) : 0;
 
         if (recTargetBars > 0 && state.running) {
@@ -3336,27 +3569,10 @@ registerProcessor("pcm-tap-processor", PcmTapProcessor);
         }
       }
 
-      function commitLastStemToTrack() {
-        if (!lastRecordedStem || !lastRecordedStem.buffer) return;
-        const idx = Number(document.getElementById("commitSlotSelect").value), tr = tracks[idx];
-        stopTrackPlayback(tr);
-        tr.buffer = lastRecordedStem.buffer; tr.bars = lastRecordedStem.bars; tr.isFreeLen = lastRecordedStem.isFreeLen;
-        tr.recBpm = lastRecordedStem.bpm; tr.label = lastRecordedStem.label;
-        tr.mode = tr.isFreeLen ? "phase" : "lock"; tr.phaseDrift = 0; tr.muted = false; tr.pausedOffset = 0;
-        saveBufferToIDB(`track-${idx}`, tr.buffer);
-        syncAllMixerChannels(); updateTopTransportUI(); renderMixerTracks(); scheduleSessionSave();
-        if (state.running && ctx) {
-          if (tr.mode === "phase" || tr.isFreeLen) triggerTrackFreeAtTime(tr, ctx.currentTime + 0.015, 0);
-          else triggerTrackLockAtTime(tr, ctx.currentTime + 0.015, 0);
-        }
-        document.getElementById("recStatus").textContent = `COMMITTED → T0${idx + 1}`;
-      }
-
       function getJamFilename(ext) { return `01-05-jam-${getStamp()}.${ext}`; }
-      function saveRecordedVideo() { if (recordedBlob) downloadBlob(recordedBlob, getJamFilename(recordedExt)); }
-      function shareRecordedVideo() { if (recordedBlob) shareBlob(recordedBlob, getJamFilename(recordedExt), "01—05 Live Jam"); }
-      function saveMasterWav() { if (lastRecordedMaster?.buffer) downloadBlob(audioBufferToWavBlob(lastRecordedMaster.buffer), getJamFilename("wav")); }
-      function shareMasterWav() { if (lastRecordedMaster?.buffer) shareBlob(audioBufferToWavBlob(lastRecordedMaster.buffer), getJamFilename("wav"), "01—05 Master Jam WAV"); }
+      function saveLatestVideo() { if (recordedJams[0]) downloadBlob(recordedJams[0].blob, getJamFilename(recordedJams[0].ext)); }
+      function saveLatestWav() { if (recordedJams[0]?.masterWavBuffer) downloadBlob(audioBufferToWavBlob(recordedJams[0].masterWavBuffer), getJamFilename("wav")); }
+      function shareLatestWav() { if (recordedJams[0]?.masterWavBuffer) shareBlob(audioBufferToWavBlob(recordedJams[0].masterWavBuffer), getJamFilename("wav"), "01—05 Master Jam WAV"); }
       function downloadTrackStemWav(idx) { const tr = tracks[idx]; if (tr?.buffer) downloadBlob(audioBufferToWavBlob(tr.buffer), `01-05-${tr.name.toLowerCase()}-${getStamp()}.wav`); }
       function downloadAllStemsWav() { tracks.filter(t => t.buffer).forEach((tr, i) => setTimeout(() => downloadTrackStemWav(tr.id), i * 250)); }
 
@@ -3435,7 +3651,7 @@ registerProcessor("pcm-tap-processor", PcmTapProcessor);
         document.getElementById("val-drift").textContent = `${Math.round(state.drift * 100)}%`;
         document.getElementById("val-gate").textContent = `${Math.round(state.gateDensity * 100)}%`;
         updateTmRateButtons(); applySeqModeUI(); buildArpUI(); buildSynthUI(); buildModulators();
-        buildFxSliders(); renderMixerTracks(); syncAllSliderVisuals(); renderMatrix();
+        buildFxSliders(); renderMixerFaderBank(); renderMixerTracks(); syncAllSliderVisuals(); renderMatrix();
         silenceInactiveEngines(); applySynthParams(); applyPerformanceFx(); scheduleSessionSave();
 
         const st = document.getElementById("presetStatus"); st.textContent = `LOADED P0${slot + 1}`;
@@ -3463,7 +3679,7 @@ registerProcessor("pcm-tap-processor", PcmTapProcessor);
       }
 
       /* =========================================================
-         9. UI RENDERING (CACHED MATRIX, PAGES 1–5)
+         9. UI RENDERING (CACHED MATRIX, VERTICAL FADERS, PAGES 1–5)
       ========================================================= */
       let matrixCells = [], matrixBars = [], lastPlayheadIdx = -1;
 
@@ -3692,7 +3908,7 @@ registerProcessor("pcm-tap-processor", PcmTapProcessor);
         });
       }
 
-      /* --- PAGE 5: 4 MIXER TRACKS ONLY (NO LIVE LAYER) --- */
+      /* --- PAGE 5: 4 VERTICAL PERFORMANCE FADERS + TRACK CAPTURE CARDS --- */
       function formatTilt(v) {
         if (Math.abs(v - 0.5) < 0.03) return "FLAT";
         return v < 0.5 ? `LP ${Math.round((0.5 - v) * 200)}%` : `HP ${Math.round((v - 0.5) * 200)}%`;
@@ -3704,6 +3920,44 @@ registerProcessor("pcm-tap-processor", PcmTapProcessor);
         if (tr.isFreeLen) return `FREE · ${durStr}`;
         const effBpm = tr.mode === "phase" ? `${(tr.recBpm * (1 + tr.phaseDrift)).toFixed(1)}B` : `${tr.recBpm}B`;
         return `${tr.bars}B · ${durStr} · ${effBpm}`;
+      }
+
+      function renderMixerFaderBank() {
+        const bank = document.getElementById("mixFaderBank");
+        if (!bank) return;
+        bank.innerHTML = "";
+        tracks.forEach((tr, i) => {
+          const col = document.createElement("div");
+          col.className = `fader-col ${tr.buffer ? "loaded" : "empty"}`;
+          col.innerHTML = `
+            <div class="fader-top">
+              <span class="fader-name">${tr.name}</span>
+              <span class="fader-val" id="val-vtrk-gain-${i}">${Math.round(tr.gain * 100)}%</span>
+            </div>
+            <div class="vslider-track" data-slider="trk-gain-${i}" data-vertical="1">
+              <div class="vslider-rail">
+                <div class="vslider-fill"></div>
+                <div class="vslider-thumb"></div>
+              </div>
+            </div>
+            <div class="fader-btns">
+              <button class="micro-btn ${tr.muted ? "active" : ""}" data-fader-mute="${i}" ${tr.buffer ? "" : "disabled"}>M</button>
+              <button class="micro-btn ${tr.solo ? "active" : ""}" data-fader-solo="${i}" ${tr.buffer ? "" : "disabled"}>S</button>
+            </div>`;
+          bank.appendChild(col);
+        });
+
+        bank.querySelectorAll("[data-fader-mute]").forEach(b => b.addEventListener("click", () => {
+          const tr = tracks[Number(b.dataset.faderMute)];
+          tr.muted = !tr.muted;
+          syncAllMixerChannels(); renderMixerFaderBank(); scheduleSessionSave();
+        }));
+        bank.querySelectorAll("[data-fader-solo]").forEach(b => b.addEventListener("click", () => {
+          const tr = tracks[Number(b.dataset.faderSolo)];
+          tr.solo = !tr.solo;
+          syncAllMixerChannels(); renderMixerFaderBank(); scheduleSessionSave();
+        }));
+        syncAllSliderVisuals();
       }
 
       function renderMixerTracks() {
@@ -3733,11 +3987,7 @@ registerProcessor("pcm-tap-processor", PcmTapProcessor);
                 </div>
                 <span class="track-meta">${tr.label || "STEM"}</span>
               </div>
-              <div class="track-sliders-3">
-                <div class="slider-block">
-                  <div class="slider-header"><span class="label-txt">Level</span><span class="slider-val" id="val-trk-gain-${i}">${Math.round(tr.gain * 100)}%</span></div>
-                  <div class="slider-track" data-slider="trk-gain-${i}"><div class="slider-rail"><div class="slider-fill"></div><div class="slider-thumb"></div></div></div>
-                </div>
+              <div class="track-sliders-2">
                 <div class="slider-block">
                   <div class="slider-header"><span class="label-txt">Tilt</span><span class="slider-val" id="val-trk-tilt-${i}">${formatTilt(tr.tilt)}</span></div>
                   <div class="slider-track" data-slider="trk-tilt-${i}" data-bipolar="1"><div class="slider-rail"><div class="slider-center-mark"></div><div class="slider-fill"></div><div class="slider-thumb"></div></div></div>
@@ -3770,8 +4020,6 @@ registerProcessor("pcm-tap-processor", PcmTapProcessor);
               <div class="preset-actions">
                 <button class="micro-btn ${capCls}" data-trk-cap="${i}">${capText}</button>
                 ${tr.buffer ? `
-                  <button class="micro-btn ${tr.muted ? "active" : ""}" data-trk-mute="${i}">M</button>
-                  <button class="micro-btn ${tr.solo ? "active" : ""}" data-trk-solo="${i}">S</button>
                   <button class="micro-btn" data-trk-wav="${i}">WAV</button>
                   <button class="micro-btn" data-trk-clr="${i}">CLR</button>
                 ` : ""}
@@ -3782,12 +4030,6 @@ registerProcessor("pcm-tap-processor", PcmTapProcessor);
         });
 
         list.querySelectorAll("[data-trk-cap]").forEach(b => b.addEventListener("click", () => handleTrackCapClick(Number(b.dataset.trkCap))));
-        list.querySelectorAll("[data-trk-mute]").forEach(b => b.addEventListener("click", () => {
-          const tr = tracks[Number(b.dataset.trkMute)]; tr.muted = !tr.muted; syncAllMixerChannels(); renderMixerTracks(); scheduleSessionSave();
-        }));
-        list.querySelectorAll("[data-trk-solo]").forEach(b => b.addEventListener("click", () => {
-          const tr = tracks[Number(b.dataset.trkSolo)]; tr.solo = !tr.solo; syncAllMixerChannels(); renderMixerTracks(); scheduleSessionSave();
-        }));
         list.querySelectorAll("[data-trk-wav]").forEach(b => b.addEventListener("click", () => downloadTrackStemWav(Number(b.dataset.trkWav))));
         list.querySelectorAll("[data-trk-clr]").forEach(b => b.addEventListener("click", () => clearTrack(Number(b.dataset.trkClr))));
         list.querySelectorAll("[data-trk-mode]").forEach(b => b.addEventListener("click", () => {
@@ -3804,26 +4046,39 @@ registerProcessor("pcm-tap-processor", PcmTapProcessor);
       }
 
       function buildFxSliders() {
-        const container = document.getElementById("fxSliders");
-        if (!container) return;
-        container.innerHTML = "";
+        const globalEl = document.getElementById("fxGlobalSliders");
+        const sendEl = document.getElementById("fxSendSliders");
+        if (!globalEl || !sendEl) return;
+        globalEl.innerHTML = "";
+        sendEl.innerHTML = "";
+
         FX_PARAMS.forEach(f => {
           const centerMark = f.bipolar ? `<div class="slider-center-mark"></div>` : "";
           const bipolarAttr = f.bipolar ? `data-bipolar="1"` : "";
-          container.insertAdjacentHTML("beforeend", `
+          const html = `
             <div class="slider-block">
               <div class="slider-header"><span class="label-txt">${f.label}</span><span class="slider-val" id="val-fx-${f.id}">${f.fmt(f.val)}</span></div>
               <div class="slider-track" data-slider="fx-${f.id}" ${bipolarAttr}><div class="slider-rail">${centerMark}<div class="slider-fill"></div><div class="slider-thumb"></div></div></div>
-            </div>`);
+            </div>`;
+          if (f.section === "global") globalEl.insertAdjacentHTML("beforeend", html);
+          else sendEl.insertAdjacentHTML("beforeend", html);
         });
       }
 
       /* =========================================================
-         10. DELEGATED POINTER SLIDER HANDLER
+         10. DELEGATED POINTER SLIDER HANDLER (HORIZONTAL & VERTICAL)
       ========================================================= */
       function setSliderVisual(track, norm) {
         if (!track || !Number.isFinite(norm)) return;
-        const clamped = Math.max(0, Math.min(1, norm)), rail = track.querySelector(".slider-rail");
+        const clamped = Math.max(0, Math.min(1, norm));
+        if (track.dataset.vertical === "1") {
+          const fill = track.querySelector(".vslider-fill");
+          const thumb = track.querySelector(".vslider-thumb");
+          if (fill) fill.style.height = `${clamped * 100}%`;
+          if (thumb) thumb.style.bottom = `${clamped * 100}%`;
+          return;
+        }
+        const rail = track.querySelector(".slider-rail");
         const fill = rail.querySelector(".slider-fill"), thumb = rail.querySelector(".slider-thumb");
         thumb.style.left = `${clamped * 100}%`;
         if (track.dataset.bipolar === "1") {
@@ -3837,7 +4092,7 @@ registerProcessor("pcm-tap-processor", PcmTapProcessor);
       }
 
       function syncAllSliderVisuals() {
-        document.querySelectorAll(".slider-track").forEach(track => {
+        document.querySelectorAll(".slider-track, .vslider-track").forEach(track => {
           const id = track.dataset.slider;
           if (!id) return;
           if (id === "tm-tempo") setSliderVisual(track, (state.tempo - 40) / 180);
@@ -3866,7 +4121,11 @@ registerProcessor("pcm-tap-processor", PcmTapProcessor);
         } else if (id === "tm-gate") {
           state.gateDensity = n; document.getElementById("val-gate").textContent = `${Math.round(n * 100)}%`; renderMatrix();
         } else if (id.startsWith("trk-gain-")) {
-          const i = Number(id.slice(9)); tracks[i].gain = n; document.getElementById(`val-trk-gain-${i}`).textContent = `${Math.round(n * 100)}%`; syncAllMixerChannels();
+          const i = Number(id.slice(9));
+          tracks[i].gain = n;
+          const vLbl = document.getElementById(`val-vtrk-gain-${i}`);
+          if (vLbl) vLbl.textContent = `${Math.round(n * 100)}%`;
+          syncAllMixerChannels();
         } else if (id.startsWith("trk-tilt-")) {
           const i = Number(id.slice(9)); tracks[i].tilt = Math.abs(n - 0.5) < 0.03 ? 0.5 : n; document.getElementById(`val-trk-tilt-${i}`).textContent = formatTilt(tracks[i].tilt); syncAllMixerChannels();
         } else if (id.startsWith("trk-send-")) {
@@ -3899,11 +4158,17 @@ registerProcessor("pcm-tap-processor", PcmTapProcessor);
       }
 
       let activeSlider = null;
-      function applyPointerToSlider(track, id, clientX) {
+      function applyPointerToSlider(track, id, clientX, clientY) {
         if (!track || !id) return;
         const rect = track.getBoundingClientRect();
-        if (rect.width <= 0) return;
-        const norm = Math.max(0, Math.min(1, (clientX - rect.left) / rect.width));
+        let norm;
+        if (track.dataset.vertical === "1") {
+          if (rect.height <= 0) return;
+          norm = Math.max(0, Math.min(1, (rect.bottom - clientY) / rect.height));
+        } else {
+          if (rect.width <= 0) return;
+          norm = Math.max(0, Math.min(1, (clientX - rect.left) / rect.width));
+        }
         if (!Number.isFinite(norm)) return;
         setSliderVisual(track, norm);
         updateSliderValue(id, norm);
@@ -3911,18 +4176,18 @@ registerProcessor("pcm-tap-processor", PcmTapProcessor);
 
       document.addEventListener("pointerdown", e => {
         if (ctx && ctx.state !== "running") ensureAudioResumed();
-        const track = e.target.closest(".slider-track");
+        const track = e.target.closest(".slider-track, .vslider-track");
         if (!track || !track.dataset.slider) return;
         e.preventDefault(); e.stopPropagation();
         activeSlider = { track, id: track.dataset.slider, pointerId: e.pointerId };
         try { track.setPointerCapture(e.pointerId); } catch (_) {}
-        applyPointerToSlider(track, track.dataset.slider, e.clientX);
+        applyPointerToSlider(track, track.dataset.slider, e.clientX, e.clientY);
       });
 
       window.addEventListener("pointermove", e => {
         if (!activeSlider || e.pointerId !== activeSlider.pointerId) return;
         e.preventDefault();
-        applyPointerToSlider(activeSlider.track, activeSlider.id, e.clientX);
+        applyPointerToSlider(activeSlider.track, activeSlider.id, e.clientX, e.clientY);
       }, { passive: false });
 
       function endSliderDrag(e) {
@@ -4044,14 +4309,9 @@ registerProcessor("pcm-tap-processor", PcmTapProcessor);
       document.getElementById("recBtn").addEventListener("click", () => toggleRecording(false));
       document.getElementById("mixRecBtn").addEventListener("click", () => toggleRecording(true));
       document.getElementById("recPill").addEventListener("click", () => goToPage(3));
-      document.getElementById("commitStemBtn").addEventListener("click", commitLastStemToTrack);
-      document.getElementById("recSaveMp4Btn").addEventListener("click", saveRecordedVideo);
-      document.getElementById("recShareMp4Btn").addEventListener("click", shareRecordedVideo);
-      document.getElementById("recSaveWavBtn").addEventListener("click", saveMasterWav);
-      document.getElementById("recShareWavBtn").addEventListener("click", shareMasterWav);
-      document.getElementById("mixSaveMp4Btn").addEventListener("click", saveRecordedVideo);
-      document.getElementById("mixSaveWavBtn").addEventListener("click", saveMasterWav);
-      document.getElementById("mixShareWavBtn").addEventListener("click", shareMasterWav);
+      document.getElementById("mixSaveMp4Btn").addEventListener("click", saveLatestVideo);
+      document.getElementById("mixSaveWavBtn").addEventListener("click", saveLatestWav);
+      document.getElementById("mixShareWavBtn").addEventListener("click", shareLatestWav);
       document.getElementById("saveAllStemsBtn").addEventListener("click", downloadAllStemsWav);
 
       document.getElementById("fxEnableBtn").addEventListener("click", async () => {
@@ -4124,6 +4384,7 @@ registerProcessor("pcm-tap-processor", PcmTapProcessor);
       buildModulators();
       renderPresets();
       buildFxSliders();
+      renderMixerFaderBank();
       renderMixerTracks();
       syncAllSliderVisuals();
       goToPage(state.page);
