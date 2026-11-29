@@ -1385,7 +1385,7 @@ registerProcessor("pcm-tap-processor", PcmTapProcessor);
         return { gainNode, lp, hp, sendGain };
       }
 
-      function buildPerformanceFxChain(dryBus, fxSendBus, destOut) {
+function buildPerformanceFxChain(dryBus, fxSendBus, destOut) {
         const fxBypassGain = ctx.createGain();
         fxBypassGain.gain.value = state.masterFxActive ? 0.0 : 1.0;
         dryBus.connect(fxBypassGain);
@@ -1400,7 +1400,7 @@ registerProcessor("pcm-tap-processor", PcmTapProcessor);
         const dryToMixGain = ctx.createGain(); dryToMixGain.gain.value = 1.0;
         fxChainDryIn.connect(dryToMixGain);
 
-        // 1. Dub Delay (Send FX + Punch-In Dub Throw tap from entire dry mix)
+        // 1. Dub Delay (Send FX + Punch-In Dub Throw tap from dry mix)
         const delayIn = ctx.createGain();
         const punchDelayThrowGain = ctx.createGain(); punchDelayThrowGain.gain.value = 0.0;
         fxChainDryIn.connect(punchDelayThrowGain);
@@ -1417,27 +1417,32 @@ registerProcessor("pcm-tap-processor", PcmTapProcessor);
         delayNode.connect(delayLp); delayLp.connect(delayHp); delayHp.connect(delaySat);
         delaySat.connect(delayFb); delayFb.connect(delayNode); delaySat.connect(delayWet);
 
-        // 2. Capped Space Reverb (Send FX + Punch-In Wash Freeze tap from entire dry mix)
+        // 2. Capped & Diffused Space Reverb (Send FX + Gentle Punch-In Wash Freeze)
         const revInGain = ctx.createGain(); revInGain.gain.value = 1.0;
         const punchRevThrowGain = ctx.createGain(); punchRevThrowGain.gain.value = 0.0;
         fxChainDryIn.connect(punchRevThrowGain);
         punchRevThrowGain.connect(revInGain);
 
-        const revHp = ctx.createBiquadFilter(); revHp.type = "highpass"; revHp.frequency.value = 180;
-        const revTimes = [0.0297, 0.0371, 0.0453, 0.0569];
+        const revHp = ctx.createBiquadFilter(); revHp.type = "highpass"; revHp.frequency.value = 210;
+        const revInLp = ctx.createBiquadFilter(); revInLp.type = "lowpass"; revInLp.frequency.value = 2600; revInLp.Q.value = 0.5;
+        const revDiff1 = ctx.createBiquadFilter(); revDiff1.type = "allpass"; revDiff1.frequency.value = 540; revDiff1.Q.value = 0.7;
+        const revDiff2 = ctx.createBiquadFilter(); revDiff2.type = "allpass"; revDiff2.frequency.value = 1280; revDiff2.Q.value = 0.7;
+
+        const revTimes = [0.0431, 0.0587, 0.0733, 0.0919];
         const revFbGains = [], revLpNodes = [];
         const revMerger = ctx.createChannelMerger(2);
-        const revClampPre = ctx.createGain(); revClampPre.gain.value = 0.9;
+        const revClampPre = ctx.createGain(); revClampPre.gain.value = 0.55;
         const revClamp = ctx.createWaveShaper(); revClamp.curve = makeUnitySatCurve(1025);
         const revWet = ctx.createGain(); revWet.gain.value = 0.0;
 
-        fxChainSendIn.connect(revInGain); revInGain.connect(revHp);
+        fxChainSendIn.connect(revInGain);
+        revInGain.connect(revHp); revHp.connect(revInLp); revInLp.connect(revDiff1); revDiff1.connect(revDiff2);
         revTimes.forEach((dt, idx) => {
-          const d = ctx.createDelay(0.2); d.delayTime.value = dt;
-          const lp = ctx.createBiquadFilter(); lp.type = "lowpass"; lp.frequency.value = 3400 - idx * 250;
+          const d = ctx.createDelay(0.25); d.delayTime.value = dt;
+          const lp = ctx.createBiquadFilter(); lp.type = "lowpass"; lp.frequency.value = 2800 - idx * 220;
           const fb = ctx.createGain(); fb.gain.value = 0.22;
-          revHp.connect(d); d.connect(lp); lp.connect(fb); fb.connect(d);
-          const outG = ctx.createGain(); outG.gain.value = 0.34;
+          revDiff2.connect(d); d.connect(lp); lp.connect(fb); fb.connect(d);
+          const outG = ctx.createGain(); outG.gain.value = 0.20;
           lp.connect(outG); outG.connect(revMerger, 0, idx % 2);
           revFbGains.push(fb); revLpNodes.push(lp);
         });
@@ -1479,14 +1484,13 @@ registerProcessor("pcm-tap-processor", PcmTapProcessor);
           fxBypassGain, fxChainDryIn, fxChainSendIn, fxWetOutGain, dryToMixGain,
           punchDelayThrowGain, punchRevThrowGain,
           delayNode, delayFb, delayWet,
-          revInGain, revHp, revFbGains, revLpNodes, revWet,
+          revInGain, revHp, revInLp, revFbGains, revLpNodes, revWet,
           tapeDry, tapePre, tapeWet,
           crushDry, crushIn, crushTone, crushWet,
           stutIn, stutOut, crushWorklet: null, stutWorklet: null,
           djLp, djHp, pumpGain
         };
       }
-
       function attachFallbackPcmTaps(stemSrc, mSrc) {
         if (!ctx) return;
         const stemProc = ctx.createScriptProcessor(4096, 2, 1);
@@ -1584,7 +1588,7 @@ registerProcessor("pcm-tap-processor", PcmTapProcessor);
         if (fxSection) fxSection.classList.toggle("bypassed", !state.masterFxActive);
       }
 
-      function applyPerformanceFx(time) {
+function applyPerformanceFx(time) {
         if (!ctx || !fxNodes) return;
         const t = time ?? ctx.currentTime, tc = 0.025, active = state.masterFxActive;
 
@@ -1617,9 +1621,9 @@ registerProcessor("pcm-tap-processor", PcmTapProcessor);
 
         if (punch.dubThrow) {
           wasDubThrowing = true;
-          fxNodes.punchDelayThrowGain.gain.setTargetAtTime(0.90, t, 0.012);
-          fxNodes.delayWet.gain.setTargetAtTime(Math.max(0.82, getFxParam("delayMix")), t, 0.015);
-          fxNodes.delayFb.gain.setTargetAtTime(Math.max(0.76, getFxParam("delayFb") * 0.84), t, 0.015);
+          fxNodes.punchDelayThrowGain.gain.setTargetAtTime(0.75, t, 0.015);
+          fxNodes.delayWet.gain.setTargetAtTime(Math.max(0.76, getFxParam("delayMix")), t, 0.018);
+          fxNodes.delayFb.gain.setTargetAtTime(Math.max(0.74, getFxParam("delayFb") * 0.84), t, 0.018);
         } else {
           fxNodes.punchDelayThrowGain.gain.setTargetAtTime(0.0, t, 0.015);
           const dubTau = wasDubThrowing ? 0.55 : tc;
@@ -1628,27 +1632,29 @@ registerProcessor("pcm-tap-processor", PcmTapProcessor);
           fxNodes.delayFb.gain.setTargetAtTime(getFxParam("delayFb") * 0.84, t, dubTau);
         }
 
-        // 2. Space Reverb + Punch-In Wash Freeze
+        // 2. Space Reverb + Capped, Smooth Punch-In Wash Freeze
         if (punch.washFreeze) {
           wasWashFreezing = true;
-          fxNodes.punchRevThrowGain.gain.setTargetAtTime(0.92, t, 0.018);
-          fxNodes.dryToMixGain.gain.setTargetAtTime(0.38, t, 0.045);
-          fxNodes.revInGain.gain.setTargetAtTime(1.0, t, 0.018);
-          fxNodes.revHp.frequency.setTargetAtTime(240, t, tc);
-          fxNodes.revWet.gain.setTargetAtTime(Math.max(0.88, getFxParam("reverbMix")), t, 0.018);
-          fxNodes.revFbGains.forEach(fb => fb.gain.setTargetAtTime(0.93, t, 0.020));
-          fxNodes.revLpNodes.forEach((lp, idx) => lp.frequency.setTargetAtTime(2350 - idx * 140, t, tc));
+          fxNodes.punchRevThrowGain.gain.setTargetAtTime(0.24, t, 0.080);
+          fxNodes.dryToMixGain.gain.setTargetAtTime(0.62, t, 0.090);
+          fxNodes.revInGain.gain.setTargetAtTime(1.0, t, 0.040);
+          fxNodes.revHp.frequency.setTargetAtTime(260, t, 0.040);
+          fxNodes.revInLp.frequency.setTargetAtTime(1750, t, 0.050);
+          fxNodes.revWet.gain.setTargetAtTime(Math.min(0.62, Math.max(0.52, getFxParam("reverbMix"))), t, 0.090);
+          fxNodes.revFbGains.forEach(fb => fb.gain.setTargetAtTime(0.79, t, 0.070));
+          fxNodes.revLpNodes.forEach((lp, idx) => lp.frequency.setTargetAtTime(1350 - idx * 120, t, 0.050));
         } else {
-          fxNodes.punchRevThrowGain.gain.setTargetAtTime(0.0, t, 0.020);
-          fxNodes.dryToMixGain.gain.setTargetAtTime(1.0, t, 0.060);
+          fxNodes.punchRevThrowGain.gain.setTargetAtTime(0.0, t, 0.030);
+          fxNodes.dryToMixGain.gain.setTargetAtTime(1.0, t, 0.090);
           const washTau = wasWashFreezing ? 0.45 : tc;
           wasWashFreezing = false;
           fxNodes.revInGain.gain.setTargetAtTime(1.0, t, tc);
-          fxNodes.revHp.frequency.setTargetAtTime(180, t, tc);
+          fxNodes.revHp.frequency.setTargetAtTime(210, t, tc);
+          fxNodes.revInLp.frequency.setTargetAtTime(2600, t, tc);
           fxNodes.revWet.gain.setTargetAtTime(getFxParam("reverbMix"), t, washTau);
-          const rDec = 0.22 + getFxParam("reverbDec") * 0.56;
+          const rDec = 0.22 + getFxParam("reverbDec") * 0.54;
           fxNodes.revFbGains.forEach(fb => fb.gain.setTargetAtTime(rDec, t, washTau));
-          fxNodes.revLpNodes.forEach((lp, idx) => lp.frequency.setTargetAtTime(3400 - idx * 250, t, tc));
+          fxNodes.revLpNodes.forEach((lp, idx) => lp.frequency.setTargetAtTime(2800 - idx * 220, t, tc));
         }
 
         // 3. Global Tape Drive
@@ -1696,7 +1702,6 @@ registerProcessor("pcm-tap-processor", PcmTapProcessor);
           fxNodes.djHp.frequency.setTargetAtTime(25 * Math.pow(240, (dj - 0.53) / 0.47), t, tc); fxNodes.djHp.Q.setTargetAtTime(q, t, tc);
         }
       }
-
       async function ensureAudioResumed() {
         if (!ctx) return;
         if (ctx.state !== "running") { try { await ctx.resume(); } catch (e) {} }
