@@ -22,14 +22,12 @@
     html, body { width: 100%; height: 100dvh; overflow: hidden; background: var(--bg); color: var(--fg); font-family: var(--font-sans); font-weight: 300; -webkit-font-smoothing: antialiased; }
     .app { display: flex; flex-direction: column; width: 100%; height: 100dvh; padding-top: var(--safe-top); padding-bottom: var(--safe-bottom); }
 
-    /* ROW 1: DEDICATED 5-PAGE NAVIGATION */
     .topbar { display: flex; align-items: center; padding: 8px 14px 6px; border-bottom: 1px solid var(--line); flex-shrink: 0; }
     .nav-tabs { width: 100%; display: flex; justify-content: space-between; align-items: center; gap: 4px; }
     .nav-tab { background: none; border: none; padding: 6px 2px; font-family: var(--font-mono); font-size: 9px; letter-spacing: 0.08em; color: var(--muted); cursor: pointer; position: relative; white-space: nowrap; transition: color 0.18s ease; }
     .nav-tab.active { color: var(--fg); }
     .nav-tab.active::after { content: ""; position: absolute; left: 2px; right: 2px; bottom: 1px; height: 1px; background: var(--fg); }
 
-    /* ROW 2: DEDICATED TRANSPORT, LIVE, MIX & CAPTURE TIMER */
     .transport-bar { position: relative; display: flex; align-items: center; justify-content: space-between; padding: 7px 14px 8px; border-bottom: 1px solid var(--line); flex-shrink: 0; gap: 6px; }
     .transport-left, .transport-right { display: flex; align-items: center; gap: 5px; }
     .transport-left { flex-shrink: 0; }
@@ -133,6 +131,8 @@
     .mod-select-wrap span { font-family: var(--font-mono); font-size: 9px; color: var(--muted); letter-spacing: 0.1em; }
     .mod-card .slider-track { height: 21px; }
     .util-stack { display: flex; flex-direction: column; gap: 16px; }
+    .session-bar { display: flex; justify-content: space-between; align-items: center; border-bottom: 1px solid var(--line); padding-bottom: 12px; gap: 8px; }
+    .session-info { display: flex; align-items: baseline; gap: 10px; }
     .presets-list { display: flex; flex-direction: column; }
     .preset-row { display: flex; justify-content: space-between; align-items: center; padding: 8px 0; border-top: 1px solid var(--line); gap: 8px; }
     .preset-row:last-child { border-bottom: 1px solid var(--line); }
@@ -148,7 +148,6 @@
     .rec-main-btn.armed { border-style: dashed; }
     .rec-main-btn.recording { background: var(--fg); color: var(--bg); }
 
-    /* RECORDED JAMS LIST ON UTILITY PAGE */
     .rec-jams-list { display: flex; flex-direction: column; gap: 12px; }
     .rec-jam-card { border: 1px solid var(--line-strong); padding: 10px; display: flex; flex-direction: column; gap: 8px; }
     .rec-jam-head { display: flex; justify-content: space-between; align-items: center; gap: 8px; }
@@ -157,7 +156,6 @@
     .rec-export-row { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
     .rec-preview { width: 100%; max-height: 120px; border: 1px solid var(--line); display: block; background: #fff; }
 
-    /* MIXER SCREEN: VERTICAL FADER BANK + 4-TRACK CAPTURE + GLOBAL/SEND FX */
     .mix-transport-bar { display: flex; justify-content: space-between; align-items: center; border-bottom: 1px solid var(--line); padding-bottom: 10px; gap: 6px; flex-shrink: 0; }
     .mix-transport-btns { display: flex; align-items: center; gap: 4px; }
     .mix-transport-right { display: flex; align-items: center; gap: 6px; }
@@ -166,7 +164,6 @@
     .mix-export-strip { display: none; justify-content: space-between; align-items: center; border-bottom: 1px solid var(--line); padding-bottom: 8px; gap: 8px; flex-shrink: 0; }
     .mix-export-strip.visible { display: flex; }
 
-    /* 4 VERTICAL PERFORMANCE FADERS */
     .fader-bank { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; padding: 2px 0 8px; border-bottom: 1px solid var(--line); flex-shrink: 0; }
     .fader-col { display: flex; flex-direction: column; align-items: center; gap: 6px; padding: 7px 5px; border: 1px solid var(--line); transition: opacity 0.15s ease, border-color 0.15s ease; }
     .fader-col.loaded { border-color: var(--line-strong); }
@@ -350,6 +347,14 @@
         <!-- PAGE 04: UTIL -->
         <section class="page scroll-flow" data-page-index="3">
           <div class="util-stack">
+            <div class="session-bar">
+              <div class="session-info">
+                <span class="title">Session</span>
+                <span class="slider-val" id="sessionStatus">AUTO-SAVED</span>
+              </div>
+              <button class="micro-btn" id="newSessionBtn">NEW SESSION</button>
+            </div>
+
             <div>
               <div class="section-head">
                 <span class="title">5 Global Presets</span>
@@ -379,7 +384,7 @@
           </div>
         </section>
 
-        <!-- PAGE 05: MIX (VERTICAL FADERS + 4 TRACKS + GLOBAL/SEND FX) -->
+        <!-- PAGE 05: MIX -->
         <section class="page scroll-flow" data-page-index="4" id="mixPage">
           <div class="mix-transport-bar">
             <div class="mix-transport-btns">
@@ -417,7 +422,6 @@
             <span class="slider-val" id="mixStatus">READY</span>
           </div>
 
-          <!-- 4 VERTICAL PERFORMANCE FADERS -->
           <div class="fader-bank" id="mixFaderBank"></div>
 
           <div class="tracks-list" id="tracksList"></div>
@@ -490,7 +494,6 @@
         { id: "random", name: "RANDOM" }
       ];
 
-      /* STRAIGHT, SIMPLE DEFAULT ARP (0 RESTS, 0 TIES, 1 OCTAVE, 0 JUMPS, 100% PROB) */
       const ARP_PARAMS = [
         { id: "noteCount", label: "Chord Notes",   val: 0.333, fmt: v => `${Math.round(2 + v * 6)} N` },
         { id: "octaves",   label: "Octave Span",   val: 0.00,  fmt: v => `${Math.round(1 + v * 3)} OCT` },
@@ -504,7 +507,6 @@
         { id: "octJump",   label: "Step Oct Jump", val: 0.00,  fmt: v => `${Math.round(v * 100)}%` }
       ];
 
-      /* GLOBAL FX FIRST, SEND FX SECOND (ALL ZERO / FLAT BY DEFAULT) */
       const FX_PARAMS = [
         { id: "djFilter",  section: "global", label: "DJ Filter",    val: 0.50, bipolar: true, fmt: v => Math.abs(v - 0.5) < 0.03 ? "FLAT" : v < 0.5 ? `LP ${Math.round(90 * Math.pow(190, v / 0.47))} Hz` : `HP ${Math.round(25 * Math.pow(240, (v - 0.53) / 0.47))} Hz` },
         { id: "djRes",     section: "global", label: "Filter Res",   val: 0.00, fmt: v => `${(0.7 + v * 7.5).toFixed(1)}` },
@@ -521,6 +523,7 @@
       const BUCHLA_RATIOS = [0.5, 1.0, 1.5, 2.0, 2.5, 3.0, 4.0];
       const ANALOG_INTERVALS = [-12, -7, -5, 0, 7, 12];
       const OSC3_OCTAVES = [-24, -12, -5, 0, 12];
+      const WT_FRAME_NAMES = ["SUB", "WARM", "WOOD", "RIM", "ZAP", "CLANG", "BIT", "FUZZ"];
 
       function getRatioVal(norm, stops = RATIO_STOPS) {
         const pos = Math.max(0, Math.min(1, norm)) * (stops.length - 1);
@@ -538,6 +541,11 @@
       function getAttackSec(norm) { return 0.010 + Math.pow(Math.max(0, Math.min(1, norm)), 2.2) * 0.85; }
       function getDecaySec(norm) { return 0.045 + Math.pow(Math.max(0, Math.min(1, norm)), 2.0) * 1.65; }
       function getGlideSec(norm) { return norm < 0.03 ? 0.008 : 0.008 + Math.pow(norm, 2) * 0.28; }
+      function getWtBaseHz(norm) { return 32 * Math.pow(13.75, Math.max(0, Math.min(1, norm))); }
+      function getWtPitchDecSec(norm) { return 0.006 + Math.pow(Math.max(0, Math.min(1, norm)), 1.6) * 0.234; }
+      function getWtNoiseHz(norm) { return 400 * Math.pow(27.5, Math.max(0, Math.min(1, norm))); }
+      function getWtNoiseDecSec(norm) { return 0.015 + Math.pow(Math.max(0, Math.min(1, norm)), 1.7) * 0.635; }
+      function getWtBodyDecSec(norm) { return 0.035 + Math.pow(Math.max(0, Math.min(1, norm)), 1.7) * 1.365; }
 
       const ENGINES = {
         hybrid: {
@@ -637,10 +645,37 @@
             { id: "decay",      label: "Decay",        val: 0.48, fmt: v => `${Math.round(getDecaySec(v) * 1000)} ms` },
             { id: "sustain",    label: "Sustain",      val: 0.52, fmt: v => `${Math.round(v * 100)}%` }
           ]
+        },
+        wtdrums: {
+          id: "wtdrums", name: "06 WT DRUMS", short: "WT DRUMS",
+          params: [
+            { id: "wavePos",    label: "Wave Pos",     val: 0.15, group: "WAVETABLE CORE", fmt: v => `${WT_FRAME_NAMES[Math.min(7, Math.round(v * 7))]} · ${Math.round(v * 100)}%` },
+            { id: "wtEnv",      label: "WT Env Sweep", val: 0.50, bipolarMark: true, fmt: v => `${Math.round((v - 0.5) * 200) > 0 ? "+" : ""}${Math.round((v - 0.5) * 200)}%` },
+            { id: "fold",       label: "Fold / Grit",  val: 0.18, fmt: v => `${Math.round(v * 100)}%` },
+            { id: "fmAmt",      label: "FM Bite",      val: 0.22, fmt: v => `${Math.round(v * 100)}%` },
+            { id: "basePitch",  label: "Base Tune",    val: 0.24, group: "PITCH & TRANSIENT", fmt: v => `${Math.round(getWtBaseHz(v))} Hz` },
+            { id: "pitchTrack", label: "Key Track",    val: 0.35, fmt: v => `${Math.round(v * 100)}%` },
+            { id: "pitchEnv",   label: "Pitch Drop",   val: 0.72, bipolarMark: true, fmt: v => `${Math.round((v - 0.5) * 200) > 0 ? "+" : ""}${Math.round((v - 0.5) * 200)}%` },
+            { id: "pitchDecay", label: "Pitch Speed",  val: 0.26, fmt: v => `${Math.round(getWtPitchDecSec(v) * 1000)} ms` },
+            { id: "noiseMix",   label: "Noise / Hat",  val: 0.18, group: "NOISE & SNAP", fmt: v => `${Math.round(v * 100)}%` },
+            { id: "noiseTone",  label: "Noise Filter", val: 0.55, fmt: v => `${Math.round(getWtNoiseHz(v))} Hz` },
+            { id: "noiseDecay", label: "Noise Decay",  val: 0.22, fmt: v => `${Math.round(getWtNoiseDecSec(v) * 1000)} ms` },
+            { id: "cutoff",     label: "Cutoff",       val: 0.74, group: "FILTER & AMP", fmt: v => `${Math.round(getCutoffHz(v))} Hz` },
+            { id: "resonance",  label: "Resonance",    val: 0.20, fmt: v => `${(0.7 + v * 7.8).toFixed(1)}` },
+            { id: "decay",      label: "Body Decay",   val: 0.34, fmt: v => `${Math.round(getWtBodyDecSec(v) * 1000)} ms` }
+          ]
         }
       };
 
-      const ENGINE_ORDER = ["hybrid", "buchla", "rings", "analog", "granular"];
+      const ENGINE_ORDER = ["hybrid", "buchla", "rings", "analog", "granular", "wtdrums"];
+      const DEFAULT_ARP_VALS = Object.fromEntries(ARP_PARAMS.map(p => [p.id, p.val]));
+      const DEFAULT_FX_VALS = Object.fromEntries(FX_PARAMS.map(f => [f.id, f.val]));
+      const DEFAULT_ENGINE_VALS = {};
+      ENGINE_ORDER.forEach(eid => {
+        DEFAULT_ENGINE_VALS[eid] = {};
+        ENGINES[eid].params.forEach(p => { DEFAULT_ENGINE_VALS[eid][p.id] = p.val; });
+      });
+
       const DIVISIONS = [
         { label: "4/1", beats: 16 }, { label: "2/1", beats: 8 }, { label: "1/1", beats: 4 },
         { label: "1/2", beats: 2 },  { label: "1/4.", beats: 1.5 }, { label: "1/4", beats: 1 },
@@ -951,6 +986,107 @@
         }
       }
 
+      async function startFreshSession() {
+        clearTimeout(saveSessionTimer);
+        if (ctx) stopTransport();
+        else { state.running = false; state.paused = false; }
+
+        try { localStorage.removeItem(SESSION_KEY); } catch (e) {}
+        await Promise.all([
+          deleteBufferFromIDB("granular"),
+          deleteBufferFromIDB("track-0"),
+          deleteBufferFromIDB("track-1"),
+          deleteBufferFromIDB("track-2"),
+          deleteBufferFromIDB("track-3")
+        ]);
+
+        state.seqMode = "turing";
+        state.engineId = "hybrid";
+        state.liveFeedOn = true;
+        state.mixEnabled = true;
+        state.masterFxActive = false;
+        state.tempo = 118;
+        state.tmRate = 1;
+        state.drift = 0.12;
+        state.gateDensity = 0.62;
+        state.scaleIndex = 0;
+        state.capLen = "1";
+        state.delayDiv = 0.75;
+        state.currentStep = 0;
+        state.arpStepCounter = 0;
+        state.masterStep = 0;
+        state.masterBarTotal = 0;
+        state.audibleBar = 1;
+
+        initSteps();
+        initArpSeeds();
+
+        ARP_PARAMS.forEach(p => { p.val = DEFAULT_ARP_VALS[p.id]; });
+        FX_PARAMS.forEach(f => { f.val = DEFAULT_FX_VALS[f.id]; });
+        ENGINE_ORDER.forEach(eid => {
+          ENGINES[eid].params.forEach(p => { p.val = DEFAULT_ENGINE_VALS[eid][p.id]; });
+        });
+
+        const defaultMods = [
+          { wave: "SIN", divIndex: 3, target: "cutoff",      amount: 0.0 },
+          { wave: "TRI", divIndex: 5, target: "gateDensity", amount: 0.0 },
+          { wave: "S&H", divIndex: 6, target: "none",        amount: 0.0 },
+          { wave: "SAW", divIndex: 2, target: "none",        amount: 0.0 }
+        ];
+        defaultMods.forEach((dm, i) => {
+          state.mods[i].wave = dm.wave;
+          state.mods[i].divIndex = dm.divIndex;
+          state.mods[i].target = dm.target;
+          state.mods[i].amount = dm.amount;
+          state.mods[i].phase = 0;
+          state.mods[i].lastCycle = -1;
+        });
+
+        tracks.forEach(tr => {
+          stopTrackPlayback(tr);
+          tr.buffer = null; tr.bars = 0; tr.isFreeLen = false; tr.label = "";
+          tr.recBpm = 118; tr.mode = "lock"; tr.phaseDrift = 0;
+          tr.gain = 0.85; tr.tilt = 0.50; tr.send = 0.00;
+          tr.muted = false; tr.solo = false; tr.pausedOffset = 0;
+        });
+
+        granularBuffer = null;
+        granularPeaks.fill(0);
+        if (ctx) {
+          generateOneBarBuffer(state.tempo);
+          silenceInactiveEngines();
+          applySynthParams(ctx.currentTime + 0.01);
+          syncAllMixerChannels(ctx.currentTime + 0.01);
+          applyPerformanceFx(ctx.currentTime + 0.01);
+        }
+
+        document.getElementById("scaleSelect").value = state.scaleIndex;
+        document.getElementById("engineSelect").value = state.engineId;
+        document.getElementById("arpDirSelect").value = state.arp.dir;
+        document.getElementById("capLenSelect").value = state.capLen;
+        document.getElementById("delayDivSelect").value = String(state.delayDiv);
+        document.getElementById("val-tempo").textContent = `${state.tempo} BPM`;
+        document.getElementById("val-drift").textContent = `${Math.round(state.drift * 100)}%`;
+        document.getElementById("val-gate").textContent = `${Math.round(state.gateDensity * 100)}%`;
+
+        updateTmRateButtons();
+        updateFxEnableUI();
+        updateTopTransportUI();
+        applySeqModeUI();
+        buildArpUI();
+        buildSynthUI();
+        buildModulators();
+        buildFxSliders();
+        renderMixerFaderBank();
+        renderMixerTracks();
+        renderMatrix();
+        syncAllSliderVisuals();
+
+        const st = document.getElementById("sessionStatus");
+        st.textContent = "FRESH SESSION";
+        setTimeout(() => { st.textContent = "AUTO-SAVED"; }, 2000);
+      }
+
       function getCurrentEngine() { return ENGINES[state.engineId]; }
       function getEffectiveGateDensity() { return Math.max(0.02, Math.min(1, state.gateDensity + (state.modOffsets.gateDensity || 0))); }
       function getEffectiveParam(id) {
@@ -1051,6 +1187,7 @@
       let lastNoteFreq = 130.81, activeNoteLabel = "—", freqTimeline = [{ time: 0, freq: 130.81 }];
       let granularBuffer = null, granularPeaks = new Float32Array(160), activeGrainsVis = [];
       let isMicSampling = false, micSampleProgress = 0, ringsVoices = [];
+      let wtEnvState = { trigTime: -10, dur: 0.05, offset: 0 };
 
       let stemSyncGate = null, stemTapControl = { setActive: () => {} };
       let stemCapture = { active: false, chunksL: [], chunksR: [], chunksSync: [] };
@@ -1121,7 +1258,8 @@ registerProcessor("lofi-crush-processor", LofiCrushProcessor);
 registerProcessor("pcm-tap-processor", PcmTapProcessor);
 `;
 
-      /* --- ZERO-CLICK ENVELOPE TRACKER (LINEAR ATTACK + EXPONENTIAL DECAY/REL) --- */
+      /* --- ZERO-CLICK ENVELOPE TRACKER (cancelAndHoldAtTime + LINEAR ATTACK) --- */
+      const hasCancelAndHold = typeof AudioParam !== "undefined" && typeof AudioParam.prototype.cancelAndHoldAtTime === "function";
       const envTrackers = new WeakMap();
       function getEnvTracker(param) {
         let tr = envTrackers.get(param);
@@ -1147,8 +1285,12 @@ registerProcessor("pcm-tap-processor", PcmTapProcessor);
         const safeTime = ctx ? Math.max(ctx.currentTime + 0.008, time) : time;
         const tr = getEnvTracker(param);
         const vStart = evalEnvAt(tr, safeTime);
-        param.cancelScheduledValues(safeTime);
-        param.setValueAtTime(vStart, safeTime);
+        if (hasCancelAndHold) {
+          param.cancelAndHoldAtTime(safeTime);
+        } else {
+          param.cancelScheduledValues(safeTime);
+          param.setValueAtTime(vStart, safeTime);
+        }
         const segs = [];
         let curV = vStart;
         for (let i = 0; i < stages.length; i++) {
@@ -1182,8 +1324,12 @@ registerProcessor("pcm-tap-processor", PcmTapProcessor);
         const safeTime = ctx ? Math.max(ctx.currentTime + 0.004, time) : time;
         const tr = getEnvTracker(param);
         const vStart = evalEnvAt(tr, safeTime);
-        param.cancelScheduledValues(safeTime);
-        param.setValueAtTime(vStart, safeTime);
+        if (hasCancelAndHold) {
+          param.cancelAndHoldAtTime(safeTime);
+        } else {
+          param.cancelScheduledValues(safeTime);
+          param.setValueAtTime(vStart, safeTime);
+        }
         const safeTau = Math.max(0.004, tau);
         param.setTargetAtTime(target, safeTime, safeTau);
         tr.baseVal = vStart;
@@ -1319,7 +1465,6 @@ registerProcessor("pcm-tap-processor", PcmTapProcessor);
         dryBus.connect(fxChainDryIn);
         fxSendBus.connect(fxChainSendIn);
 
-        // 1. Dub Delay (Send FX)
         const delayIn = ctx.createGain();
         const delayNode = ctx.createDelay(2.5); delayNode.delayTime.value = (60 / state.tempo) * state.delayDiv;
         const delayLp = ctx.createBiquadFilter(); delayLp.type = "lowpass"; delayLp.frequency.value = 2600;
@@ -1332,7 +1477,6 @@ registerProcessor("pcm-tap-processor", PcmTapProcessor);
         delayNode.connect(delayLp); delayLp.connect(delayHp); delayHp.connect(delaySat);
         delaySat.connect(delayFb); delayFb.connect(delayNode); delaySat.connect(delayWet);
 
-        // 2. Space Reverb (Send FX)
         const revInGain = ctx.createGain(); revInGain.gain.value = 1.0;
         const revHp = ctx.createBiquadFilter(); revHp.type = "highpass"; revHp.frequency.value = 210;
         const revInLp = ctx.createBiquadFilter(); revInLp.type = "lowpass"; revInLp.frequency.value = 2800; revInLp.Q.value = 0.5;
@@ -1355,11 +1499,9 @@ registerProcessor("pcm-tap-processor", PcmTapProcessor);
         });
         revMerger.connect(revClampPre); revClampPre.connect(revClamp); revClamp.connect(revWet);
 
-        // 3. Global Mix Sum
         const mixSum = ctx.createGain();
         fxChainDryIn.connect(mixSum); delayWet.connect(mixSum); revWet.connect(mixSum);
 
-        // 4. Global Tape Drive
         const tapeDry = ctx.createGain(); tapeDry.gain.value = 1.0;
         const tapePre = ctx.createGain(); tapePre.gain.value = 1.0;
         const tapeShape = ctx.createWaveShaper(); tapeShape.curve = makeSoftClipCurve(2.4, 2049); tapeShape.oversample = "2x";
@@ -1368,7 +1510,6 @@ registerProcessor("pcm-tap-processor", PcmTapProcessor);
         mixSum.connect(tapeDry); tapeDry.connect(tapeSum);
         mixSum.connect(tapePre); tapePre.connect(tapeShape); tapeShape.connect(tapeWet); tapeWet.connect(tapeSum);
 
-        // 5. Global Lo-Fi Crush
         const crushDry = ctx.createGain(); crushDry.gain.value = 1.0;
         const crushIn = ctx.createGain(); crushIn.gain.value = 1.0;
         const crushWet = ctx.createGain(); crushWet.gain.value = 0.0;
@@ -1377,7 +1518,6 @@ registerProcessor("pcm-tap-processor", PcmTapProcessor);
         tapeSum.connect(crushDry); crushDry.connect(crushSum);
         tapeSum.connect(crushIn); crushTone.connect(crushWet); crushWet.connect(crushSum);
 
-        // 6. Global DJ Filter + Pump
         const djLp = ctx.createBiquadFilter(); djLp.type = "lowpass"; djLp.frequency.value = 18500; djLp.Q.value = 0.7;
         const djHp = ctx.createBiquadFilter(); djHp.type = "highpass"; djHp.frequency.value = 20; djHp.Q.value = 0.7;
         const pumpGain = ctx.createGain(); pumpGain.gain.value = 1.0;
@@ -1502,24 +1642,20 @@ registerProcessor("pcm-tap-processor", PcmTapProcessor);
           return;
         }
 
-        // 1. Send FX: Dub Delay
         const dTime = Math.max(0.04, Math.min(2.2, (60 / state.tempo) * state.delayDiv));
         fxNodes.delayNode.delayTime.setTargetAtTime(dTime, t, 0.045);
         fxNodes.delayWet.gain.setTargetAtTime(getFxParam("delayMix"), t, tc);
         fxNodes.delayFb.gain.setTargetAtTime(getFxParam("delayFb") * 0.84, t, tc);
 
-        // 2. Send FX: Space Reverb
         fxNodes.revWet.gain.setTargetAtTime(getFxParam("reverbMix"), t, tc);
         const rDec = 0.22 + getFxParam("reverbDec") * 0.54;
         fxNodes.revFbGains.forEach(fb => fb.gain.setTargetAtTime(rDec, t, tc));
 
-        // 3. Global FX: Tape Drive
         const drive = getFxParam("tapeDrive");
         fxNodes.tapeDry.gain.setTargetAtTime(1 - drive * 0.7, t, tc);
         fxNodes.tapeWet.gain.setTargetAtTime(drive * 0.85, t, tc);
         fxNodes.tapePre.gain.setTargetAtTime(1 + drive * 1.4, t, tc);
 
-        // 4. Global FX: Lo-Fi Crush
         const crush = getFxParam("lofiCrush");
         fxNodes.crushDry.gain.setTargetAtTime(1 - crush * 0.85, t, tc);
         fxNodes.crushWet.gain.setTargetAtTime(crush * 0.90, t, tc);
@@ -1528,7 +1664,6 @@ registerProcessor("pcm-tap-processor", PcmTapProcessor);
           fxNodes.crushWorklet.port.postMessage({ amt: crush });
         }
 
-        // 5. Global FX: DJ Filter
         const dj = getFxParam("djFilter"), q = 0.7 + getFxParam("djRes") * 7.5;
         if (Math.abs(dj - 0.5) < 0.03) {
           fxNodes.djLp.frequency.setTargetAtTime(18500, t, tc); fxNodes.djHp.frequency.setTargetAtTime(20, t, tc);
@@ -1633,6 +1768,7 @@ registerProcessor("pcm-tap-processor", PcmTapProcessor);
         buildRingsEngine(engineBus);
         buildAnalogEngine(engineBus);
         buildGranularEngine(engineBus);
+        buildWtDrumsEngine(engineBus);
 
         if (!granularBuffer) generateOneBarBuffer(state.tempo);
         else computePeaks(granularBuffer);
@@ -1926,7 +2062,7 @@ registerProcessor("pcm-tap-processor", PcmTapProcessor);
         }, Math.max(100, (endTime - ctx.currentTime) * 1000 + 100));
       }
 
-      /* --- ENGINE 3: ANALOG 3X --- */
+      /* --- ENGINE 3: ANALOG 3X (WITH PRE-VCA DC BLOCKER) --- */
       function buildAnalogEngine(dest) {
         const osc1Tri = ctx.createOscillator(); osc1Tri.type = "triangle"; osc1Tri.frequency.value = lastNoteFreq;
         const osc1Saw = ctx.createOscillator(); osc1Saw.type = "sawtooth"; osc1Saw.frequency.value = lastNoteFreq;
@@ -1957,10 +2093,11 @@ registerProcessor("pcm-tap-processor", PcmTapProcessor);
         filtEnvSrc.connect(filter1.frequency); filtEnvSrc.connect(filter2.frequency);
 
         const resComp = ctx.createGain(); resComp.gain.value = 1.0;
-        driveShape.connect(filter1); filter1.connect(filter2); filter2.connect(resComp);
+        const dcBlock = ctx.createBiquadFilter(); dcBlock.type = "highpass"; dcBlock.frequency.value = 30; dcBlock.Q.value = 0.7;
+        driveShape.connect(filter1); filter1.connect(filter2); filter2.connect(resComp); resComp.connect(dcBlock);
 
         const vca = ctx.createGain(); vca.gain.value = 0;
-        resComp.connect(vca); vca.connect(dest);
+        dcBlock.connect(vca); vca.connect(dest);
 
         osc1Tri.start(); osc1Saw.start(); osc1Sqr.start(); osc2Saw.start(); osc2Sqr.start(); osc3.start(); noiseSrc.start(); filtEnvSrc.start();
         engAudio.analog = {
@@ -1978,6 +2115,152 @@ registerProcessor("pcm-tap-processor", PcmTapProcessor);
         const vca = ctx.createGain(); vca.gain.value = 0;
         grainBus.connect(grainSat); grainSat.connect(filter); filter.connect(vca); vca.connect(dest);
         engAudio.granular = { grainBus, grainSat, filter, vca };
+      }
+
+      /* --- ENGINE 5: 06 WT DRUMS (8 PHASE-LOCKED MORPHING WAVETABLE KEYFRAMES) --- */
+      function buildWtPeriodicWaves() {
+        const H = 48;
+        const defs = [
+          // 0: SUB (pure 808 sine)
+          (r, im) => { im[1] = 1.0; },
+          // 1: WARM (analog tom/kick warmth)
+          (r, im) => { im[1] = 1.0; im[2] = 0.34; im[3] = 0.14; },
+          // 2: WOOD (hollow bongo/wood)
+          (r, im) => { im[1] = 0.88; im[3] = 0.54; im[5] = -0.30; im[7] = 0.16; },
+          // 3: RIM (inharmonic rim/bell)
+          (r, im) => { im[1] = 0.72; im[2] = 0.24; im[4] = 0.45; im[6] = 0.38; im[9] = 0.28; im[13] = 0.18; },
+          // 4: ZAP (swept resonant formant)
+          (r, im) => {
+            im[1] = 0.65;
+            for (let k = 2; k < H; k++) {
+              const dist = (k - 8) / 3.2;
+              const env = Math.exp(-dist * dist) * 0.65;
+              im[k] = env * (k % 2 === 0 ? 1 : 0.7);
+              r[k] = env * 0.4;
+            }
+          },
+          // 5: CLANG (metallic 808 cowbell/industrial cluster)
+          (r, im) => { im[1] = 0.36; im[3] = 0.48; im[4] = 0.56; im[7] = 0.50; im[11] = 0.42; im[14] = 0.32; im[19] = 0.24; im[23] = 0.16; },
+          // 6: BIT (stepped digital wave)
+          (r, im) => {
+            for (let k = 1; k < 34; k++) {
+              if (k === 1 || k % 3 === 0 || k % 4 === 0) im[k] = (1 / Math.pow(k, 0.82)) * (k % 2 === 0 ? -0.8 : 1.0);
+            }
+          },
+          // 7: FUZZ (dense snare/glitch harmonic burst)
+          (r, im) => {
+            im[1] = 0.45;
+            for (let k = 2; k < H; k++) {
+              const s = Math.sin(k * 12.9898) * 43758.5453;
+              const frac = s - Math.floor(s);
+              im[k] = (frac * 2 - 1) * (0.55 / Math.sqrt(k));
+              r[k] = Math.cos(k * 7.13) * (0.35 / Math.sqrt(k));
+            }
+          }
+        ];
+
+        return defs.map(fn => {
+          const r = new Float32Array(H), im = new Float32Array(H);
+          fn(r, im);
+          let energy = 0;
+          for (let k = 1; k < H; k++) energy += r[k] * r[k] + im[k] * im[k];
+          const norm = energy > 0 ? 1 / Math.sqrt(energy) : 1;
+          for (let k = 1; k < H; k++) { r[k] *= norm; im[k] *= norm; }
+          return ctx.createPeriodicWave(r, im, { disableNormalization: true });
+        });
+      }
+
+      function buildWtDrumsEngine(dest) {
+        const waves = buildWtPeriodicWaves();
+        const pitchSrc = ctx.createConstantSource(); pitchSrc.offset.value = 72;
+        const pitchEnvSrc = ctx.createConstantSource(); pitchEnvSrc.offset.value = 0;
+
+        const fmOsc = ctx.createOscillator(); fmOsc.type = "sine"; fmOsc.frequency.value = 195;
+        const fmEnvVca = ctx.createGain(); fmEnvVca.gain.value = 0;
+        const fmDepthGain = ctx.createGain(); fmDepthGain.gain.value = 0;
+        fmOsc.connect(fmEnvVca); fmEnvVca.connect(fmDepthGain);
+
+        const wtSum = ctx.createGain();
+        const wtOscs = [], wtGains = [];
+        for (let k = 0; k < 8; k++) {
+          const osc = ctx.createOscillator();
+          osc.setPeriodicWave(waves[k]);
+          osc.frequency.value = 0;
+          pitchSrc.connect(osc.frequency);
+          pitchEnvSrc.connect(osc.frequency);
+          fmDepthGain.connect(osc.frequency);
+
+          const g = ctx.createGain();
+          g.gain.value = k === 1 ? 1.0 : 0.0;
+          osc.connect(g); g.connect(wtSum);
+          osc.start();
+          wtOscs.push(osc);
+          wtGains.push(g);
+        }
+
+        const dryWt = ctx.createGain(); dryWt.gain.value = 0.85;
+        const foldDrive = ctx.createGain(); foldDrive.gain.value = 0.2;
+        const foldShaper = ctx.createWaveShaper(); foldShaper.curve = makeFoldCurve(2.1); foldShaper.oversample = "2x";
+        const foldWet = ctx.createGain(); foldWet.gain.value = 0.15;
+        wtSum.connect(dryWt);
+        wtSum.connect(foldDrive); foldDrive.connect(foldShaper); foldShaper.connect(foldWet);
+
+        const bodyMix = ctx.createGain();
+        dryWt.connect(bodyMix); foldWet.connect(bodyMix);
+
+        const dcBlock = ctx.createBiquadFilter(); dcBlock.type = "highpass"; dcBlock.frequency.value = 30; dcBlock.Q.value = 0.7;
+        const bodyVca = ctx.createGain(); bodyVca.gain.value = 0;
+        const bodyFilter = ctx.createBiquadFilter(); bodyFilter.type = "lowpass"; bodyFilter.frequency.value = 4200; bodyFilter.Q.value = 2.0;
+        const resComp = ctx.createGain(); resComp.gain.value = 0.85;
+
+        bodyMix.connect(dcBlock); dcBlock.connect(bodyVca); bodyVca.connect(bodyFilter); bodyFilter.connect(resComp);
+
+        // Noise / Hat transient layer
+        const noiseSrc = ctx.createBufferSource(); noiseSrc.buffer = master.noiseBuf; noiseSrc.loop = true;
+        const noiseFilter = ctx.createBiquadFilter(); noiseFilter.type = "bandpass"; noiseFilter.frequency.value = 3200; noiseFilter.Q.value = 1.2;
+        const noiseVca = ctx.createGain(); noiseVca.gain.value = 0;
+        noiseSrc.connect(noiseFilter); noiseFilter.connect(noiseVca);
+
+        const voiceSum = ctx.createGain();
+        resComp.connect(voiceSum); noiseVca.connect(voiceSum);
+
+        const voicePre = ctx.createGain(); voicePre.gain.value = 0.5;
+        const voiceClip = ctx.createWaveShaper(); voiceClip.curve = makeSafetyClipCurve(4097); voiceClip.oversample = "2x";
+        const voicePost = ctx.createGain(); voicePost.gain.value = 2.0;
+        const vca = ctx.createGain(); vca.gain.value = 0;
+
+        voiceSum.connect(voicePre); voicePre.connect(voiceClip); voiceClip.connect(voicePost); voicePost.connect(vca); vca.connect(dest);
+
+        pitchSrc.start(); pitchEnvSrc.start(); fmOsc.start(); noiseSrc.start();
+        engAudio.wtdrums = {
+          pitchSrc, pitchEnvSrc, fmOsc, fmEnvVca, fmDepthGain,
+          wtOscs, wtGains, dryWt, foldDrive, foldWet,
+          bodyVca, bodyFilter, resComp, noiseFilter, noiseVca, vca
+        };
+      }
+
+      function applyWtDrumsMorph(time) {
+        const a = engAudio.wtdrums;
+        if (!a) return;
+        const t = time ?? (ctx.currentTime + 0.008);
+        const basePos = getEffectiveParam("wavePos");
+        const envAge = Math.max(0, t - wtEnvState.trigTime);
+        const envOffset = Math.abs(wtEnvState.offset) > 0.005 && envAge < wtEnvState.dur * 3.5
+          ? wtEnvState.offset * Math.exp(-envAge / Math.max(0.012, wtEnvState.dur * 0.42))
+          : 0;
+        const pos = Math.max(0, Math.min(1, basePos + envOffset));
+        const scaled = pos * 7;
+        const idx0 = Math.min(7, Math.floor(scaled));
+        const idx1 = Math.min(7, idx0 + 1);
+        const frac = scaled - idx0;
+
+        for (let k = 0; k < 8; k++) {
+          let w = 0;
+          if (idx0 === idx1) w = k === idx0 ? 1.0 : 0.0;
+          else if (k === idx0) w = 1.0 - frac;
+          else if (k === idx1) w = frac;
+          a.wtGains[k].gain.setTargetAtTime(w, t, 0.008);
+        }
       }
 
       function silenceInactiveEngines(time) {
@@ -2064,6 +2347,27 @@ registerProcessor("pcm-tap-processor", PcmTapProcessor);
           const a = engAudio.granular;
           a.filter.frequency.setTargetAtTime(getCutoffHz(getEffectiveParam("cutoff")), t, tc);
           a.filter.Q.setTargetAtTime(0.7 + getEffectiveParam("resonance") * 7.8, t, tc);
+        } else if (state.engineId === "wtdrums") {
+          const a = engAudio.wtdrums;
+          const baseHz = getWtBaseHz(getEffectiveParam("basePitch"));
+          const track = getEffectiveParam("pitchTrack");
+          const drumHz = Math.max(24, Math.min(2000, baseHz * Math.pow(refFreq / 130.81, track)));
+          const fold = getEffectiveParam("fold");
+          const fmAmt = getEffectiveParam("fmAmt");
+          const cutoff = getCutoffHz(getEffectiveParam("cutoff"));
+          const reso = 0.7 + getEffectiveParam("resonance") * 7.8;
+
+          a.pitchSrc.offset.setTargetAtTime(drumHz, t, tc);
+          a.fmOsc.frequency.setTargetAtTime(drumHz * 2.71, t, tc);
+          a.fmDepthGain.gain.setTargetAtTime(drumHz * fmAmt * 3.8, t, tc);
+          a.dryWt.gain.setTargetAtTime(1 - fold * 0.45, t, tc);
+          a.foldDrive.gain.setTargetAtTime(0.18 + fold * 0.65, t, tc);
+          a.foldWet.gain.setTargetAtTime(fold * 0.68, t, tc);
+          a.noiseFilter.frequency.setTargetAtTime(getWtNoiseHz(getEffectiveParam("noiseTone")), t, tc);
+          a.bodyFilter.frequency.setTargetAtTime(cutoff, t, tc);
+          a.bodyFilter.Q.setTargetAtTime(reso, t, tc);
+          a.resComp.gain.setTargetAtTime(1.0 / (1 + reso * 0.085), t, tc);
+          applyWtDrumsMorph(t);
         }
       }
 
@@ -2144,10 +2448,56 @@ registerProcessor("pcm-tap-processor", PcmTapProcessor);
             { t: atkEnd, target: S, tau: Math.max(0.015, D * 0.4) },
             { t: relStart, target: 0, tau: 0.045 + D * 0.25 }
           ]);
+        } else if (state.engineId === "wtdrums") {
+          const a = engAudio.wtdrums;
+          scheduleParamEnv(a.vca.gain, tSafe, [{ t: tSafe, target: 1.0, linear: true, dur: 0.006 }]);
+
+          const baseHz = getWtBaseHz(getEffectiveParam("basePitch"));
+          const track = getEffectiveParam("pitchTrack");
+          const drumHz = Math.max(24, Math.min(2000, baseHz * Math.pow(freq / 130.81, track)));
+          const pEnvNorm = (getEffectiveParam("pitchEnv") - 0.5) * 2;
+          const pDec = getWtPitchDecSec(getEffectiveParam("pitchDecay"));
+          const dropHz = pEnvNorm >= 0
+            ? drumHz * pEnvNorm * 4.5
+            : -Math.min(drumHz * 0.65, drumHz * Math.abs(pEnvNorm) * 0.65);
+
+          a.pitchSrc.offset.setTargetAtTime(drumHz, tSafe, 0.005);
+          a.fmOsc.frequency.setTargetAtTime(drumHz * 2.71, tSafe, 0.005);
+          a.fmDepthGain.gain.setTargetAtTime(drumHz * getEffectiveParam("fmAmt") * 3.8, tSafe, 0.005);
+
+          scheduleParamEnv(a.pitchEnvSrc.offset, tSafe, [
+            { t: tSafe, target: dropHz, linear: true, dur: 0.005 },
+            { t: tSafe + 0.005, target: 0, tau: Math.max(0.006, pDec * 0.35) }
+          ]);
+
+          scheduleParamEnv(a.fmEnvVca.gain, tSafe, [
+            { t: tSafe, target: 1.0, linear: true, dur: 0.005 },
+            { t: tSafe + 0.005, target: 0, tau: Math.max(0.008, pDec * 0.40) }
+          ]);
+
+          const bodyDec = getWtBodyDecSec(getEffectiveParam("decay"));
+          scheduleParamEnv(a.bodyVca.gain, tSafe, [
+            { t: tSafe, target: 0.90, linear: true, dur: 0.006 },
+            { t: tSafe + 0.006, target: 0, tau: Math.max(0.012, bodyDec * 0.32) }
+          ]);
+
+          const noiseMix = getEffectiveParam("noiseMix");
+          const noiseDec = getWtNoiseDecSec(getEffectiveParam("noiseDecay"));
+          scheduleParamEnv(a.noiseVca.gain, tSafe, [
+            { t: tSafe, target: noiseMix * 0.72, linear: true, dur: 0.005 },
+            { t: tSafe + 0.005, target: 0, tau: Math.max(0.008, noiseDec * 0.32) }
+          ]);
+
+          wtEnvState = {
+            trigTime: tSafe,
+            dur: pDec,
+            offset: (getEffectiveParam("wtEnv") - 0.5) * 1.4
+          };
+          applyWtDrumsMorph(tSafe);
         }
       }
 
-      /* --- GRANULAR CLOUD SCHEDULER (WITH SAFE END-OF-BUFFER CLAMPING) --- */
+      /* --- GRANULAR CLOUD SCHEDULER --- */
       let nextGrainTime = 0;
       function tickGranularGrains() {
         if (!ctx || !state.running || state.engineId !== "granular" || !granularBuffer || isMicSampling) return;
@@ -2299,8 +2649,7 @@ registerProcessor("pcm-tap-processor", PcmTapProcessor);
         const src = ctx.createBufferSource();
         src.buffer = tr.buffer;
         src.loop = false;
-        const match = getTrackTempoMatch(tr);
-        const rate = match.rate;
+        const rate = getTrackTempoMatch(tr).rate;
         src.playbackRate.setValueAtTime(rate, tSafe);
 
         const safeOff = offsetSec > 0.001 && offsetSec < tr.buffer.duration - 0.02 ? offsetSec : 0;
@@ -2415,7 +2764,7 @@ registerProcessor("pcm-tap-processor", PcmTapProcessor);
       }
 
       /* =========================================================
-         4. SEQUENCER SCHEDULER & TRANSPORT (START / PAUSE / RESET)
+         4. SEQUENCER SCHEDULER & TRANSPORT
       ========================================================= */
       function quantizePitch(norm) {
         const intervals = SCALES[state.scaleIndex].intervals, totalNotes = Math.floor(intervals.length * 2.5);
@@ -2461,9 +2810,7 @@ registerProcessor("pcm-tap-processor", PcmTapProcessor);
             finalizeTrackCaptureAt(time, Math.max(1, stemCapBarsRecorded), false);
           }
 
-          if (stemCapState === "armed" && isBarOne) {
-            beginTrackCaptureAt(time);
-          }
+          if (stemCapState === "armed" && isBarOne) beginTrackCaptureAt(time);
 
           if (recPhase === "recording" && recTargetBars > 0) {
             recMasterBarsRecorded++;
@@ -2515,7 +2862,7 @@ registerProcessor("pcm-tap-processor", PcmTapProcessor);
         const delayMs = Math.max(0, (time - ctx.currentTime) * 1000);
         setTimeout(() => {
           if (!state.running) return;
-          if (mutated) renderMatrix();
+          if (mutated) renderMatrixCell(stepIndex);
           updateMatrixPlayhead(stepIndex);
           if (gateOn) { activeNoteLabel = note.label; document.getElementById("noteReadout").textContent = note.label; }
         }, delayMs);
@@ -2702,7 +3049,7 @@ registerProcessor("pcm-tap-processor", PcmTapProcessor);
       }
 
       /* =========================================================
-         5. MODULATION ENGINE, BEAT PUMP & LIVE RECORDING METERS
+         5. MODULATION ENGINE, BEAT PUMP & LIVE METERS
       ========================================================= */
       let lastFrameTime = performance.now(), lastGateMatrixDraw = 0;
       let lastMixPosStr = "", lastCapQuickStr = "", lastCapQuickClass = "";
@@ -2789,7 +3136,7 @@ registerProcessor("pcm-tap-processor", PcmTapProcessor);
         capFill.style.width = `${(pct * 100).toFixed(1)}%`;
       }
 
-      function evalWave(wave, phase, mod) {
+function evalWave(wave, phase, mod) {
         const p = phase % 1;
         switch (wave) {
           case "SIN": return Math.sin(p * Math.PI * 2);
@@ -2834,8 +3181,12 @@ registerProcessor("pcm-tap-processor", PcmTapProcessor);
         const hasActiveSynthMod = state.mods.some(m =>
           m.target !== "none" && m.target !== "gateDensity" && !m.target.startsWith("arp:") && Math.abs(m.amount) > 0.005
         );
-        if (ctx && ctx.state === "running" && state.running && hasActiveSynthMod) {
-          applySynthParams(ctx.currentTime + 0.012);
+        if (ctx && ctx.state === "running" && state.running) {
+          if (hasActiveSynthMod) {
+            applySynthParams(ctx.currentTime + 0.012);
+          } else if (state.engineId === "wtdrums" && Math.abs(wtEnvState.offset) > 0.005 && (ctx.currentTime - wtEnvState.trigTime) < wtEnvState.dur * 3.5) {
+            applyWtDrumsMorph(ctx.currentTime + 0.012);
+          }
         }
 
         if (ctx && fxNodes && ctx.state === "running") {
@@ -2988,8 +3339,8 @@ registerProcessor("pcm-tap-processor", PcmTapProcessor);
         outL.set(allL.subarray(firstIdx, firstIdx + outLen));
         outR.set(allR.subarray(firstIdx, firstIdx + outLen));
 
-        const fadeIn = Math.min(outLen >> 2, Math.floor(ctx.sampleRate * 0.004));
-        const fadeOut = Math.min(outLen >> 2, Math.floor(ctx.sampleRate * 0.006));
+        const fadeIn = Math.min(outLen >> 2, Math.floor(ctx.sampleRate * 0.010));
+        const fadeOut = Math.min(outLen >> 2, Math.floor(ctx.sampleRate * 0.012));
         for (let i = 0; i < fadeIn; i++) { const g = i / fadeIn; outL[i] *= g; outR[i] *= g; }
         for (let i = 0; i < fadeOut; i++) { const g = i / fadeOut; outL[outLen - 1 - i] *= g; outR[outLen - 1 - i] *= g; }
         return buf;
@@ -3037,7 +3388,6 @@ registerProcessor("pcm-tap-processor", PcmTapProcessor);
         return `${d.getFullYear()}${String(d.getMonth() + 1).padStart(2, "0")}${String(d.getDate()).padStart(2, "0")}-${String(d.getHours()).padStart(2, "0")}${String(d.getMinutes()).padStart(2, "0")}`;
       }
 
-      /* --- DIRECT TRACK STEM CAPTURE (WAITS FOR BAR 1, AUTO-KILLS LIVE & SWITCHES TO MIXER) --- */
       let stemCapState = "idle", stemCapTrackIdx = 0, stemCapTargetBars = 1, stemCapBarsRecorded = 0, stemCapUiBar = 1, stemCapBpm = 118, stemCapLabel = "";
       let stemCapStartAudioTime = 0;
 
@@ -3142,7 +3492,7 @@ registerProcessor("pcm-tap-processor", PcmTapProcessor);
         }
       }
 
-      /* --- FINAL JAM RECORDER (PERSISTENT LIST ON UTIL PAGE + DELETE) --- */
+      /* --- FINAL JAM RECORDER --- */
       let mediaRecorder = null, recChunks = [], recPhase = "idle", recStartTime = 0, recTimerInterval = null;
       let recTargetBars = 0, recMasterBarsRecorded = 0, recUiBar = 0, recSessionBpm = 118, recPendingStartTimer = null, recLabelSnap = "";
       let lastRecordedStem = null, lastRecordedMaster = null;
@@ -3210,7 +3560,7 @@ registerProcessor("pcm-tap-processor", PcmTapProcessor);
         document.getElementById("recStatus").textContent = `COMMITTED → T0${trackIdx + 1}`;
       }
 
-function renderRecordedJams() {
+      function renderRecordedJams() {
         const list = document.getElementById("recJamsList");
         if (!list) return;
         list.innerHTML = "";
@@ -3318,13 +3668,7 @@ function renderRecordedJams() {
           const tStr = `${String(now.getHours()).padStart(2, "0")}:${String(now.getMinutes()).padStart(2, "0")}:${String(now.getSeconds()).padStart(2, "0")}`;
 
           recordedJams.unshift({
-            id,
-            title: `JAM ${String(id).padStart(2, "0")} · ${tStr}`,
-            summary,
-            blob,
-            url,
-            ext: rExt,
-            mime: rMime,
+            id, title: `JAM ${String(id).padStart(2, "0")} · ${tStr}`, summary, blob, url, ext: rExt, mime: rMime,
             masterWavBuffer: lastRecordedMaster ? lastRecordedMaster.buffer : null,
             stemResult: lastRecordedStem ? { ...lastRecordedStem } : null
           });
@@ -3580,11 +3924,13 @@ function renderRecordedJams() {
               if (state.seqMode === "turing") {
                 const st = state.steps[idx];
                 st.gateVal = st.gateVal < getEffectiveGateDensity() ? 0.99 : 0.01;
+                renderMatrixCell(idx);
               } else {
                 const vals = getArpValues(), seed = state.arp.stepSeeds[idx % vals.stepLen];
                 seed.restVal = seed.restVal < vals.rests ? 0.99 : 0.01;
+                renderMatrix();
               }
-              renderMatrix(); scheduleSessionSave();
+              scheduleSessionSave();
             });
             stepsRow.appendChild(cell);
             matrixCells[idx] = cell;
@@ -3593,6 +3939,14 @@ function renderRecordedJams() {
           row.appendChild(stepsRow); matrix.appendChild(row);
         }
         renderMatrix();
+      }
+
+      function renderMatrixCell(idx) {
+        if (matrixCells.length !== 64 || state.seqMode !== "turing") return;
+        const st = state.steps[idx], cell = matrixCells[idx];
+        cell.classList.toggle("muted", st.gateVal >= getEffectiveGateDensity());
+        cell.classList.remove("tied");
+        matrixBars[idx].style.height = `${Math.max(4, Math.round(st.pitch * 26))}px`;
       }
 
       function renderMatrix() {
@@ -3675,10 +4029,11 @@ function renderRecordedJams() {
         const container = document.getElementById("arpSliders"); container.innerHTML = "";
         ARP_PARAMS.forEach(p => {
           const centerMark = p.bipolarMark ? `<div class="slider-center-mark"></div>` : "";
+          const bipolarAttr = p.bipolarMark ? `data-bipolar="1"` : "";
           container.insertAdjacentHTML("beforeend", `
             <div class="slider-block">
               <div class="slider-header"><span class="label-txt">${p.label}</span><span class="slider-val" id="val-arp-${p.id}">${p.fmt(p.val)}</span></div>
-              <div class="slider-track" data-slider="arp-${p.id}"><div class="slider-rail">${centerMark}<div class="slider-fill" style="width:${p.val * 100}%"></div><div class="slider-mod-dot" id="mod-dot-arp-${p.id}"></div><div class="slider-thumb" style="left:${p.val * 100}%"></div></div></div>
+              <div class="slider-track" data-slider="arp-${p.id}" ${bipolarAttr}><div class="slider-rail">${centerMark}<div class="slider-fill"></div><div class="slider-mod-dot" id="mod-dot-arp-${p.id}"></div><div class="slider-thumb"></div></div></div>
             </div>`);
         });
         updateArpChordReadout();
@@ -3701,10 +4056,12 @@ function renderRecordedJams() {
       }
 
       function sliderBlockHTML(p) {
+        const centerMark = p.bipolarMark ? `<div class="slider-center-mark"></div>` : "";
+        const bipolarAttr = p.bipolarMark ? `data-bipolar="1"` : "";
         return `
           <div class="slider-block">
             <div class="slider-header"><span class="label-txt">${p.label}</span><span class="slider-val" id="val-${p.id}">${p.fmt(p.val)}</span></div>
-            <div class="slider-track" data-slider="syn-${p.id}"><div class="slider-rail"><div class="slider-fill" style="width:${p.val * 100}%"></div><div class="slider-mod-dot" id="mod-dot-${p.id}"></div><div class="slider-thumb" style="left:${p.val * 100}%"></div></div></div>
+            <div class="slider-track" data-slider="syn-${p.id}" ${bipolarAttr}><div class="slider-rail">${centerMark}<div class="slider-fill"></div><div class="slider-mod-dot" id="mod-dot-${p.id}"></div><div class="slider-thumb"></div></div></div>
           </div>`;
       }
 
@@ -4029,7 +4386,11 @@ function renderRecordedJams() {
           if (p) { p.val = n; document.getElementById(`val-arp-${p.id}`).textContent = p.fmt(n); if (state.seqMode === "arp") renderMatrix(); }
         } else if (id.startsWith("syn-")) {
           const p = getCurrentEngine().params.find(s => s.id === id.slice(4));
-          if (p) { p.val = n; document.getElementById(`val-${p.id}`).textContent = p.fmt(n); applySynthParams(); }
+          if (p) {
+            p.val = (p.bipolarMark && Math.abs(n - 0.5) < 0.03) ? 0.5 : n;
+            document.getElementById(`val-${p.id}`).textContent = p.fmt(p.val);
+            applySynthParams();
+          }
         } else if (id.startsWith("mod-")) {
           const idx = Number(id.slice(4)), amt = n * 2 - 1;
           state.mods[idx].amount = Math.abs(amt) < 0.03 ? 0 : amt;
@@ -4121,6 +4482,28 @@ function renderRecordedJams() {
       document.getElementById("mixPauseBtn").addEventListener("click", pauseTransport);
       document.getElementById("mixResetBtn").addEventListener("click", resetTransport);
 
+      let newSessionArmed = false, newSessionTimer = null;
+      document.getElementById("newSessionBtn").addEventListener("click", async () => {
+        const btn = document.getElementById("newSessionBtn");
+        if (!newSessionArmed) {
+          newSessionArmed = true;
+          btn.classList.add("armed");
+          btn.textContent = "CONFIRM RESET?";
+          clearTimeout(newSessionTimer);
+          newSessionTimer = setTimeout(() => {
+            newSessionArmed = false;
+            btn.classList.remove("armed");
+            btn.textContent = "NEW SESSION";
+          }, 3500);
+          return;
+        }
+        clearTimeout(newSessionTimer);
+        newSessionArmed = false;
+        btn.classList.remove("armed");
+        btn.textContent = "NEW SESSION";
+        await startFreshSession();
+      });
+
       document.querySelectorAll("[data-seq-mode]").forEach(btn => btn.addEventListener("click", () => setSeqMode(btn.dataset.seqMode)));
 
       document.getElementById("reseedBtn").addEventListener("click", () => {
@@ -4157,21 +4540,34 @@ function renderRecordedJams() {
       });
 
       document.getElementById("randomizeBtn").addEventListener("click", () => {
+        const isWt = state.engineId === "wtdrums";
         getCurrentEngine().params.forEach(p => {
           let v = Math.random();
-          if (p.id === "attack") v = Math.pow(Math.random(), 2.2) * 0.45;
-          if (p.id === "cutoff") v = 0.30 + Math.random() * 0.70;
-          if (p.id === "resonance") v = Math.random() * 0.55;
-          if (p.id === "fold" || p.id === "timbre") v = Math.random() * 0.65;
-          if (p.id === "ringFb" || p.id === "amDepth") v = Math.random() * 0.45;
-          if (p.id === "fmIndex" || p.id === "modDepth") v = 0.05 + Math.random() * 0.58;
-          if (p.id === "drive") v = Math.random() * 0.48;
-          if (p.id === "noise" || p.id === "noiseTail") v = Math.random() * 0.16;
-          if (p.id === "glide") v = Math.random() * 0.30;
-          if (p.id === "osc1Level" || p.id === "osc2Level") v = 0.45 + Math.random() * 0.55;
-          if (p.id === "span") v = 0.14 + Math.random() * 0.76;
-          if (p.id === "pitch") v = 0.28 + Math.random() * 0.44;
-          if (p.id === "pitchTrack") v = 0.35 + Math.random() * 0.65;
+          if (isWt) {
+            if (p.id === "basePitch") v = 0.08 + Math.random() * 0.55;
+            if (p.id === "pitchDecay") v = 0.08 + Math.random() * 0.48;
+            if (p.id === "decay") v = 0.12 + Math.random() * 0.55;
+            if (p.id === "noiseMix") v = Math.random() * 0.65;
+            if (p.id === "noiseDecay") v = 0.05 + Math.random() * 0.52;
+            if (p.id === "cutoff") v = 0.35 + Math.random() * 0.65;
+            if (p.id === "resonance") v = Math.random() * 0.48;
+            if (p.id === "fold") v = Math.random() * 0.62;
+            if (p.id === "fmAmt") v = Math.random() * 0.68;
+          } else {
+            if (p.id === "attack") v = Math.pow(Math.random(), 2.2) * 0.45;
+            if (p.id === "cutoff") v = 0.30 + Math.random() * 0.70;
+            if (p.id === "resonance") v = Math.random() * 0.55;
+            if (p.id === "fold" || p.id === "timbre") v = Math.random() * 0.65;
+            if (p.id === "ringFb" || p.id === "amDepth") v = Math.random() * 0.45;
+            if (p.id === "fmIndex" || p.id === "modDepth") v = 0.05 + Math.random() * 0.58;
+            if (p.id === "drive") v = Math.random() * 0.48;
+            if (p.id === "noise" || p.id === "noiseTail") v = Math.random() * 0.16;
+            if (p.id === "glide") v = Math.random() * 0.30;
+            if (p.id === "osc1Level" || p.id === "osc2Level") v = 0.45 + Math.random() * 0.55;
+            if (p.id === "span") v = 0.14 + Math.random() * 0.76;
+            if (p.id === "pitch") v = 0.28 + Math.random() * 0.44;
+            if (p.id === "pitchTrack") v = 0.35 + Math.random() * 0.65;
+          }
           p.val = v;
           const track = document.querySelector(`[data-slider="syn-${p.id}"]`); if (track) setSliderVisual(track, v);
           const lbl = document.getElementById(`val-${p.id}`); if (lbl) lbl.textContent = p.fmt(v);
@@ -4208,9 +4604,8 @@ function renderRecordedJams() {
       });
 
       document.getElementById("resetFxBtn").addEventListener("click", () => {
-        const defaults = { djFilter: 0.50, djRes: 0.00, delayMix: 0.00, delayFb: 0.00, reverbMix: 0.00, reverbDec: 0.00, tapeDrive: 0.00, lofiCrush: 0.00, beatPump: 0.00 };
         FX_PARAMS.forEach(f => {
-          f.val = defaults[f.id] ?? 0;
+          f.val = DEFAULT_FX_VALS[f.id] ?? 0;
           const tr = document.querySelector(`[data-slider="fx-${f.id}"]`); if (tr) setSliderVisual(tr, f.val);
           const lbl = document.getElementById(`val-fx-${f.id}`); if (lbl) lbl.textContent = f.fmt(f.val);
         });
