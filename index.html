@@ -524,6 +524,20 @@
       const ANALOG_INTERVALS = [-12, -7, -5, 0, 7, 12];
       const OSC3_OCTAVES = [-24, -12, -5, 0, 12];
       const WT_FRAME_NAMES = ["SUB", "WARM", "WOOD", "RIM", "ZAP", "CLANG", "BIT", "FUZZ"];
+      const WT_JUMP_MAPS = [
+        [0, 5, 2, 7, 1, 4, 6, 3],
+        [0, 3, 7, 1, 5, 2, 6, 4],
+        [7, 0, 6, 2, 5, 1, 4, 3]
+      ];
+
+      function formatWtCurve(v) {
+        if (v < 0.16) return "SMOOTH";
+        if (v < 0.34) return "TIGHT";
+        if (v < 0.56) return "STEP";
+        if (v < 0.72) return "JUMP A";
+        if (v < 0.86) return "JUMP B";
+        return "JUMP C";
+      }
 
       function getRatioVal(norm, stops = RATIO_STOPS) {
         const pos = Math.max(0, Math.min(1, norm)) * (stops.length - 1);
@@ -650,6 +664,7 @@
           id: "wtdrums", name: "06 WT DRUMS", short: "WT DRUMS",
           params: [
             { id: "wavePos",    label: "Wave Pos",     val: 0.15, group: "WAVETABLE CORE", fmt: v => `${WT_FRAME_NAMES[Math.min(7, Math.round(v * 7))]} · ${Math.round(v * 100)}%` },
+            { id: "wtCurve",    label: "WT Jump",      val: 0.00, fmt: v => formatWtCurve(v) },
             { id: "wtEnv",      label: "WT Env Sweep", val: 0.50, bipolarMark: true, fmt: v => `${Math.round((v - 0.5) * 200) > 0 ? "+" : ""}${Math.round((v - 0.5) * 200)}%` },
             { id: "fold",       label: "Fold / Grit",  val: 0.18, fmt: v => `${Math.round(v * 100)}%` },
             { id: "fmAmt",      label: "FM Bite",      val: 0.22, fmt: v => `${Math.round(v * 100)}%` },
@@ -982,7 +997,7 @@
           updateTopTransportUI();
           renderMixerFaderBank();
           renderMixerTracks();
-          if (ctx) syncAllMixerChannels(ctx.currentTime + 0.01);
+          if (ctx) syncAllMixerChannels(ctx.currentTime + 0.015);
         }
       }
 
@@ -1054,10 +1069,10 @@
         granularPeaks.fill(0);
         if (ctx) {
           generateOneBarBuffer(state.tempo);
-          silenceInactiveEngines();
-          applySynthParams(ctx.currentTime + 0.01);
-          syncAllMixerChannels(ctx.currentTime + 0.01);
-          applyPerformanceFx(ctx.currentTime + 0.01);
+          activateEngineRouting(state.engineId);
+          applySynthParams(ctx.currentTime + 0.015);
+          syncAllMixerChannels(ctx.currentTime + 0.015);
+          applyPerformanceFx(ctx.currentTime + 0.015);
         }
 
         document.getElementById("scaleSelect").value = state.scaleIndex;
@@ -1181,13 +1196,14 @@
       }
 
       /* =========================================================
-         2. AUDIO GRAPH + ZERO-CLICK ENVELOPES + AUDIOWORKLET
+         2. AUDIO GRAPH + CONTINUOUS ZERO-CLICK ENVELOPES
       ========================================================= */
       let ctx = null, master = null, fxNodes = null, engAudio = {};
       let lastNoteFreq = 130.81, activeNoteLabel = "—", freqTimeline = [{ time: 0, freq: 130.81 }];
       let granularBuffer = null, granularPeaks = new Float32Array(160), activeGrainsVis = [];
       let isMicSampling = false, micSampleProgress = 0, ringsVoices = [];
       let wtEnvState = { trigTime: -10, dur: 0.05, offset: 0 };
+      let activeConnectedEngine = null, engineSwitchToken = 0;
 
       let stemSyncGate = null, stemTapControl = { setActive: () => {} };
       let stemCapture = { active: false, chunksL: [], chunksR: [], chunksSync: [] };
@@ -1258,82 +1274,36 @@ registerProcessor("lofi-crush-processor", LofiCrushProcessor);
 registerProcessor("pcm-tap-processor", PcmTapProcessor);
 `;
 
-      /* --- ZERO-CLICK ENVELOPE TRACKER (cancelAndHoldAtTime + LINEAR ATTACK) --- */
-      const hasCancelAndHold = typeof AudioParam !== "undefined" && typeof AudioParam.prototype.cancelAndHoldAtTime === "function";
+      /* --- PURE MONOTONIC setTargetAtTime ENVELOPE SCHEDULER (ZERO SAMPLE JUMPS) --- */
       const envTrackers = new WeakMap();
       function getEnvTracker(param) {
         let tr = envTrackers.get(param);
-        if (!tr) { tr = { baseVal: param.value, segs: [] }; envTrackers.set(param, tr); }
+        if (!tr) { tr = { lastTime: 0 }; envTrackers.set(param, tr); }
         return tr;
       }
-      function evalEnvAt(tr, t) {
-        let val = tr.baseVal, activeSeg = null;
-        for (let i = 0; i < tr.segs.length; i++) {
-          if (t >= tr.segs[i].t0) activeSeg = tr.segs[i]; else break;
-        }
-        if (activeSeg) {
-          if (activeSeg.linear) {
-            const frac = Math.max(0, Math.min(1, (t - activeSeg.t0) / Math.max(0.001, activeSeg.dur)));
-            val = activeSeg.v0 + (activeSeg.target - activeSeg.v0) * frac;
-          } else {
-            val = activeSeg.target + (activeSeg.v0 - activeSeg.target) * Math.exp(-(t - activeSeg.t0) / activeSeg.tau);
-          }
-        }
-        return Number.isFinite(val) ? val : 0;
-      }
       function scheduleParamEnv(param, time, stages) {
-        const safeTime = ctx ? Math.max(ctx.currentTime + 0.008, time) : time;
+        const safeTime = ctx ? Math.max(ctx.currentTime + 0.020, time) : time;
         const tr = getEnvTracker(param);
-        const vStart = evalEnvAt(tr, safeTime);
-        if (hasCancelAndHold) {
-          param.cancelAndHoldAtTime(safeTime);
-        } else {
-          param.cancelScheduledValues(safeTime);
-          param.setValueAtTime(vStart, safeTime);
-        }
-        const segs = [];
-        let curV = vStart;
+        const tBase = Math.max(safeTime, (tr.lastTime || 0) + 0.001);
+        param.cancelScheduledValues(tBase);
+
+        let lastScheduled = tBase;
         for (let i = 0; i < stages.length; i++) {
           const st = stages[i];
-          const prevEnd = i === 0 ? safeTime : (stages[i - 1].tEnd ?? (stages[i - 1].t + 0.001));
-          const t0 = i === 0 ? safeTime : Math.max(prevEnd, safeTime + (st.t - time));
-          st.t = t0;
-          if (st.linear) {
-            const dur = Math.max(0.005, st.dur);
-            const tEnd = t0 + dur;
-            st.tEnd = tEnd;
-            param.linearRampToValueAtTime(st.target, tEnd);
-            segs.push({ t0, v0: curV, target: st.target, linear: true, dur });
-            curV = st.target;
-          } else {
-            const tau = Math.max(0.004, st.tau);
-            st.tEnd = t0 + 0.001;
-            param.setTargetAtTime(st.target, t0, tau);
-            segs.push({ t0, v0: curV, target: st.target, linear: false, tau });
-            if (i + 1 < stages.length) {
-              const nextRequested = safeTime + (stages[i + 1].t - time);
-              const tNext = Math.max(t0 + 0.001, nextRequested);
-              curV = st.target + (curV - st.target) * Math.exp(-(tNext - t0) / tau);
-            }
-          }
+          const t0 = i === 0 ? tBase : Math.max(lastScheduled + 0.002, tBase + (st.t - time));
+          const tau = Math.max(0.0055, st.tau);
+          param.setTargetAtTime(st.target, t0, tau);
+          lastScheduled = t0;
         }
-        tr.baseVal = vStart;
-        tr.segs = segs;
+        tr.lastTime = tBase;
       }
       function fadeOutParam(param, time, tau = 0.025, target = 0) {
-        const safeTime = ctx ? Math.max(ctx.currentTime + 0.004, time) : time;
+        const safeTime = ctx ? Math.max(ctx.currentTime + 0.012, time) : time;
         const tr = getEnvTracker(param);
-        const vStart = evalEnvAt(tr, safeTime);
-        if (hasCancelAndHold) {
-          param.cancelAndHoldAtTime(safeTime);
-        } else {
-          param.cancelScheduledValues(safeTime);
-          param.setValueAtTime(vStart, safeTime);
-        }
-        const safeTau = Math.max(0.004, tau);
-        param.setTargetAtTime(target, safeTime, safeTau);
-        tr.baseVal = vStart;
-        tr.segs = [{ t0: safeTime, v0: vStart, target, linear: false, tau: safeTau }];
+        const tBase = Math.max(safeTime, (tr.lastTime || 0) + 0.001);
+        param.cancelScheduledValues(tBase);
+        param.setTargetAtTime(target, tBase, Math.max(0.0055, tau));
+        tr.lastTime = tBase;
       }
 
       function recordFreqChange(freq, time) {
@@ -1430,7 +1400,7 @@ registerProcessor("pcm-tap-processor", PcmTapProcessor);
 
       function applyTiltToFilters(lp, hp, tilt, time) {
         if (!lp || !hp || !ctx) return;
-        const t = time ?? (ctx.currentTime + 0.010), tc = 0.025;
+        const t = time ?? (ctx.currentTime + 0.014), tc = 0.025;
         if (Math.abs(tilt - 0.5) < 0.03) {
           lp.frequency.setTargetAtTime(18500, t, tc); hp.frequency.setTargetAtTime(22, t, tc);
         } else if (tilt < 0.5) {
@@ -1504,7 +1474,7 @@ registerProcessor("pcm-tap-processor", PcmTapProcessor);
 
         const tapeDry = ctx.createGain(); tapeDry.gain.value = 1.0;
         const tapePre = ctx.createGain(); tapePre.gain.value = 1.0;
-        const tapeShape = ctx.createWaveShaper(); tapeShape.curve = makeSoftClipCurve(2.4, 2049); tapeShape.oversample = "2x";
+        const tapeShape = ctx.createWaveShaper(); tapeShape.curve = makeSoftClipCurve(2.4, 1025); tapeShape.oversample = "2x";
         const tapeWet = ctx.createGain(); tapeWet.gain.value = 0.0;
         const tapeSum = ctx.createGain();
         mixSum.connect(tapeDry); tapeDry.connect(tapeSum);
@@ -1623,7 +1593,7 @@ registerProcessor("pcm-tap-processor", PcmTapProcessor);
 
       function applyPerformanceFx(time) {
         if (!ctx || !fxNodes) return;
-        const t = time ?? (ctx.currentTime + 0.010), tc = 0.025, active = state.masterFxActive;
+        const t = time ?? (ctx.currentTime + 0.014), tc = 0.025, active = state.masterFxActive;
 
         fxNodes.fxBypassGain.gain.setTargetAtTime(active ? 0.0 : 1.0, t, 0.018);
         fxNodes.fxChainDryIn.gain.setTargetAtTime(active ? 1.0 : 0.0, t, 0.018);
@@ -1716,7 +1686,7 @@ registerProcessor("pcm-tap-processor", PcmTapProcessor);
         delayL.connect(spaceMerger, 0, 0); delayR.connect(spaceMerger, 0, 1); spaceMerger.connect(spaceLevel);
 
         const engineCeilingPre = ctx.createGain(); engineCeilingPre.gain.value = 0.5;
-        const engineCeiling = ctx.createWaveShaper(); engineCeiling.curve = makeSafetyClipCurve(4097); engineCeiling.oversample = "2x";
+        const engineCeiling = ctx.createWaveShaper(); engineCeiling.curve = makeSafetyClipCurve(2049); engineCeiling.oversample = "2x";
         const engineOut = ctx.createGain(); engineOut.gain.value = 2.0;
 
         const liveOutputGate = ctx.createGain();
@@ -1735,7 +1705,7 @@ registerProcessor("pcm-tap-processor", PcmTapProcessor);
         buildPerformanceFxChain(mixDryBus, mixFxSendBus, fxOutBus);
 
         const safetyPre = ctx.createGain(); safetyPre.gain.value = 0.5;
-        const safetyClipper = ctx.createWaveShaper(); safetyClipper.curve = makeSafetyClipCurve(4097); safetyClipper.oversample = "2x";
+        const safetyClipper = ctx.createWaveShaper(); safetyClipper.curve = makeSafetyClipCurve(2049); safetyClipper.oversample = "2x";
         const safetyPost = ctx.createGain(); safetyPost.gain.value = 2.0;
         const masterGain = ctx.createGain(); masterGain.gain.value = 0.88;
         const analyser = ctx.createAnalyser(); analyser.fftSize = 512;
@@ -1763,18 +1733,57 @@ registerProcessor("pcm-tap-processor", PcmTapProcessor);
 
         workletReadyPromise = setupAudioWorklets(stemBus, masterTapBus);
 
-        buildHybridEngine(engineBus);
-        buildBuchlaEngine(engineBus);
-        buildRingsEngine(engineBus);
-        buildAnalogEngine(engineBus);
-        buildGranularEngine(engineBus);
-        buildWtDrumsEngine(engineBus);
-
         if (!granularBuffer) generateOneBarBuffer(state.tempo);
         else computePeaks(granularBuffer);
-        applySynthParams(ctx.currentTime + 0.01);
-        syncAllMixerChannels(ctx.currentTime + 0.01);
-        applyPerformanceFx(ctx.currentTime + 0.01);
+        activateEngineRouting(state.engineId);
+        applySynthParams(ctx.currentTime + 0.015);
+        syncAllMixerChannels(ctx.currentTime + 0.015);
+        applyPerformanceFx(ctx.currentTime + 0.015);
+      }
+
+      function ensureEngineBuilt(id) {
+        if (!ctx || !master || engAudio[id]) return;
+        const outGain = ctx.createGain();
+        outGain.gain.value = 1.0;
+        if (id === "hybrid") buildHybridEngine(outGain);
+        else if (id === "buchla") buildBuchlaEngine(outGain);
+        else if (id === "rings") buildRingsEngine(outGain);
+        else if (id === "analog") buildAnalogEngine(outGain);
+        else if (id === "granular") buildGranularEngine(outGain);
+        else if (id === "wtdrums") buildWtDrumsEngine(outGain);
+        if (engAudio[id]) {
+          engAudio[id].outGain = outGain;
+          engAudio[id].connected = false;
+        }
+      }
+
+      function activateEngineRouting(newId) {
+        if (!ctx || !master) return;
+        const token = ++engineSwitchToken;
+        const tNow = ctx.currentTime;
+
+        if (activeConnectedEngine && activeConnectedEngine !== newId) {
+          const prevId = activeConnectedEngine;
+          const prev = engAudio[prevId];
+          if (prevId === "rings") stopAllRingsVoices(tNow);
+          if (prev?.vca) fadeOutParam(prev.vca.gain, tNow, 0.012, 0);
+          setTimeout(() => {
+            if (state.engineId === prevId) return;
+            if (prev?.outGain && prev.connected) {
+              try { prev.outGain.disconnect(master.engineBus); } catch (e) {}
+              prev.connected = false;
+            }
+          }, 75);
+        }
+
+        ensureEngineBuilt(newId);
+        const cur = engAudio[newId];
+        if (cur?.outGain && !cur.connected) {
+          cur.outGain.connect(master.engineBus);
+          cur.connected = true;
+        }
+        activeConnectedEngine = newId;
+        return token;
       }
 
       /* --- ENGINE 0: HYBRID FM --- */
@@ -1806,7 +1815,7 @@ registerProcessor("pcm-tap-processor", PcmTapProcessor);
 
         const preFold = ctx.createGain(); dryGain.connect(preFold); ringWet.connect(preFold);
         const foldDrive = ctx.createGain(); foldDrive.gain.value = 0.25;
-        const foldShaper = ctx.createWaveShaper(); foldShaper.curve = makeFoldCurve(2.2); foldShaper.oversample = "4x";
+        const foldShaper = ctx.createWaveShaper(); foldShaper.curve = makeFoldCurve(2.2, 1025); foldShaper.oversample = "2x";
         const foldComp = ctx.createGain(); foldComp.gain.value = 0.72;
         const dcBlock = ctx.createBiquadFilter(); dcBlock.type = "highpass"; dcBlock.frequency.value = 34; dcBlock.Q.value = 0.7;
         preFold.connect(foldDrive); foldDrive.connect(foldShaper); foldShaper.connect(foldComp); foldComp.connect(dcBlock);
@@ -1827,7 +1836,7 @@ registerProcessor("pcm-tap-processor", PcmTapProcessor);
 
         const resComp = ctx.createGain(); resComp.gain.value = 0.85;
         const voicePre = ctx.createGain(); voicePre.gain.value = 0.5;
-        const voiceClip = ctx.createWaveShaper(); voiceClip.curve = makeSafetyClipCurve(4097); voiceClip.oversample = "2x";
+        const voiceClip = ctx.createWaveShaper(); voiceClip.curve = makeSafetyClipCurve(2049); voiceClip.oversample = "2x";
         const voicePost = ctx.createGain(); voicePost.gain.value = 2.0;
         const vca = ctx.createGain(); vca.gain.value = 0;
 
@@ -1862,7 +1871,7 @@ registerProcessor("pcm-tap-processor", PcmTapProcessor);
         const preFold = ctx.createGain(); preFold.gain.value = 0.35; principal.connect(preFold);
         const foldSum = ctx.createGain(); preFold.connect(foldSum); symGain.connect(foldSum);
 
-        const folder = ctx.createWaveShaper(); folder.curve = makeFoldCurve(2.6); folder.oversample = "4x";
+        const folder = ctx.createWaveShaper(); folder.curve = makeFoldCurve(2.6, 1025); folder.oversample = "2x";
         const dcBlock = ctx.createBiquadFilter(); dcBlock.type = "highpass"; dcBlock.frequency.value = 38; dcBlock.Q.value = 0.7;
         const foldOut = ctx.createGain(); foldOut.gain.value = 0.64;
         foldSum.connect(folder); folder.connect(dcBlock); dcBlock.connect(foldOut);
@@ -1880,7 +1889,7 @@ registerProcessor("pcm-tap-processor", PcmTapProcessor);
         amBase.connect(lpgFilter); subGain.connect(lpgFilter);
         const lpgComp = ctx.createGain(); lpgComp.gain.value = 0.86;
         const voicePre = ctx.createGain(); voicePre.gain.value = 0.5;
-        const voiceClip = ctx.createWaveShaper(); voiceClip.curve = makeSafetyClipCurve(4097); voiceClip.oversample = "2x";
+        const voiceClip = ctx.createWaveShaper(); voiceClip.curve = makeSafetyClipCurve(2049); voiceClip.oversample = "2x";
         const voicePost = ctx.createGain(); voicePost.gain.value = 2.0;
         const vca = ctx.createGain(); vca.gain.value = 0;
 
@@ -1935,7 +1944,7 @@ registerProcessor("pcm-tap-processor", PcmTapProcessor);
         const norm = 0.72 / peak;
         for (let i = 0; i < ringLen; i++) ring[i] *= norm;
 
-        const decaySec = 0.20 + Math.pow(damping, 1.45) * 2.3;
+        const decaySec = 0.20 + Math.pow(damping, 1.45) * 2.0;
         const fb = Math.pow(0.002, P_raw / (sr * decaySec));
         let wPos = 0, prevDel = 0, dispState = 0;
         const dispCoeff = inharm * 0.28;
@@ -1963,7 +1972,7 @@ registerProcessor("pcm-tap-processor", PcmTapProcessor);
           }
         }
 
-        const fadeIn = Math.min(totalSamples >> 2, Math.floor(sr * 0.005)), fadeOut = Math.min(totalSamples >> 1, Math.floor(sr * 0.030));
+        const fadeIn = Math.min(totalSamples >> 2, Math.floor(sr * 0.006)), fadeOut = Math.min(totalSamples >> 1, Math.floor(sr * 0.032));
         for (let i = 0; i < fadeIn; i++) out[i] *= i / fadeIn;
         for (let i = 0; i < fadeOut; i++) out[totalSamples - 1 - i] *= i / fadeOut;
         const buf = ctx.createBuffer(1, totalSamples, sr);
@@ -1974,8 +1983,8 @@ registerProcessor("pcm-tap-processor", PcmTapProcessor);
       function spawnRingsVoice(freq, time, gateDur) {
         const a = engAudio.rings;
         if (!a) return;
-        const tSafe = Math.max(ctx.currentTime + 0.012, time);
-        scheduleParamEnv(a.vca.gain, tSafe, [{ t: tSafe, target: 1.0, linear: true, dur: 0.008 }]);
+        const tSafe = Math.max(ctx.currentTime + 0.022, time);
+        scheduleParamEnv(a.vca.gain, tSafe, [{ t: tSafe, target: 1.0, tau: 0.006 }]);
 
         while (ringsVoices.length >= 6) {
           const old = ringsVoices.shift();
@@ -1990,15 +1999,15 @@ registerProcessor("pcm-tap-processor", PcmTapProcessor);
         const atk = Math.max(0.006, 0.005 + Math.pow(getEffectiveParam("attack"), 2) * 0.42);
         const rel = 0.09 + Math.pow(getEffectiveParam("decay"), 1.8) * 1.9;
         const holdDur = Math.max(atk + 0.004, gateDur * 0.65);
-        const totalDur = Math.min(3.8, Math.max(holdDur + 0.18, holdDur + rel * 1.35));
+        const totalDur = Math.min(2.8, Math.max(holdDur + 0.18, holdDur + rel * 1.25));
         const endTime = tSafe + totalDur;
 
         const voiceEnv = ctx.createGain();
         voiceEnv.gain.setValueAtTime(0, tSafe);
         scheduleParamEnv(voiceEnv.gain, tSafe, [
-          { t: tSafe, target: 1.0, linear: true, dur: atk },
+          { t: tSafe, target: 1.0, tau: Math.max(0.0055, atk * 0.35) },
           { t: tSafe + holdDur, target: 0, tau: Math.max(0.03, rel * 0.40) },
-          { t: Math.max(tSafe + holdDur + 0.01, endTime - 0.035), target: 0, tau: 0.007 }
+          { t: Math.max(tSafe + holdDur + 0.01, endTime - 0.04), target: 0, tau: 0.008 }
         ]);
         voiceEnv.connect(a.woodBody);
 
@@ -2025,10 +2034,9 @@ registerProcessor("pcm-tap-processor", PcmTapProcessor);
             const modeTau = baseDecay / (1 + k * (1.25 - bright * 0.78));
             const osc = ctx.createOscillator(); osc.type = "sine"; osc.frequency.setValueAtTime(fMode, tSafe);
             const mGain = ctx.createGain();
-            const mAtk = Math.max(0.005, atk * 0.6);
             mGain.gain.setValueAtTime(0, tSafe);
-            mGain.gain.linearRampToValueAtTime(amp, tSafe + mAtk);
-            mGain.gain.setTargetAtTime(0, tSafe + mAtk, Math.max(0.025, modeTau * 0.35));
+            mGain.gain.setTargetAtTime(amp, tSafe, Math.max(0.0055, atk * 0.35));
+            mGain.gain.setTargetAtTime(0, tSafe + Math.max(0.012, atk), Math.max(0.025, modeTau * 0.35));
             osc.connect(mGain); mGain.connect(modalMaster); osc.start(tSafe); osc.stop(endTime + 0.02); activeSources.push(osc);
           }
         }
@@ -2039,10 +2047,9 @@ registerProcessor("pcm-tap-processor", PcmTapProcessor);
           const excFilt = ctx.createBiquadFilter(); excFilt.type = "bandpass";
           excFilt.frequency.setValueAtTime(Math.min(7500, freq * (1.5 + bright * 3.5 + mallet * 2.0)), tSafe); excFilt.Q.value = 1.6;
           const excGain = ctx.createGain();
-          const eAtk = Math.max(0.004, atk * 0.4);
           excGain.gain.setValueAtTime(0, tSafe);
-          excGain.gain.linearRampToValueAtTime(mallet * 0.22 + noiseTail * 0.32, tSafe + eAtk);
-          excGain.gain.setTargetAtTime(0, tSafe + eAtk, Math.max(0.008, excDur * 0.32));
+          excGain.gain.setTargetAtTime(mallet * 0.22 + noiseTail * 0.32, tSafe, Math.max(0.005, atk * 0.35));
+          excGain.gain.setTargetAtTime(0, tSafe + Math.max(0.010, atk * 0.5), Math.max(0.008, excDur * 0.32));
           excSrc.connect(excFilt); excFilt.connect(excGain); excGain.connect(voiceEnv);
           excSrc.start(tSafe, Math.random() * 0.6, excDur + 0.05); excSrc.stop(tSafe + excDur + 0.05); activeSources.push(excSrc);
         }
@@ -2062,7 +2069,7 @@ registerProcessor("pcm-tap-processor", PcmTapProcessor);
         }, Math.max(100, (endTime - ctx.currentTime) * 1000 + 100));
       }
 
-      /* --- ENGINE 3: ANALOG 3X (WITH PRE-VCA DC BLOCKER) --- */
+      /* --- ENGINE 3: ANALOG 3X --- */
       function buildAnalogEngine(dest) {
         const osc1Tri = ctx.createOscillator(); osc1Tri.type = "triangle"; osc1Tri.frequency.value = lastNoteFreq;
         const osc1Saw = ctx.createOscillator(); osc1Saw.type = "sawtooth"; osc1Saw.frequency.value = lastNoteFreq;
@@ -2083,7 +2090,7 @@ registerProcessor("pcm-tap-processor", PcmTapProcessor);
         const gNoise = ctx.createGain(); gNoise.gain.value = 0.008; noiseSrc.connect(gNoise);
 
         const driveGain = ctx.createGain(); driveGain.gain.value = 0.9;
-        const driveShape = ctx.createWaveShaper(); driveShape.curve = makeSoftClipCurve(1.15); driveShape.oversample = "2x";
+        const driveShape = ctx.createWaveShaper(); driveShape.curve = makeSoftClipCurve(1.15, 1025); driveShape.oversample = "2x";
         g1Master.connect(driveGain); g2Master.connect(driveGain); g3Master.connect(driveGain); gNoise.connect(driveGain);
         driveGain.connect(driveShape);
 
@@ -2110,51 +2117,35 @@ registerProcessor("pcm-tap-processor", PcmTapProcessor);
       /* --- ENGINE 4: GRANULAR --- */
       function buildGranularEngine(dest) {
         const grainBus = ctx.createGain(); grainBus.gain.value = 1.85;
-        const grainSat = ctx.createWaveShaper(); grainSat.curve = makeSoftClipCurve(1.25, 2049); grainSat.oversample = "2x";
+        const grainSat = ctx.createWaveShaper(); grainSat.curve = makeSoftClipCurve(1.25, 1025); grainSat.oversample = "2x";
         const filter = ctx.createBiquadFilter(); filter.type = "lowpass"; filter.frequency.value = 6000;
         const vca = ctx.createGain(); vca.gain.value = 0;
         grainBus.connect(grainSat); grainSat.connect(filter); filter.connect(vca); vca.connect(dest);
         engAudio.granular = { grainBus, grainSat, filter, vca };
       }
 
-      /* --- ENGINE 5: 06 WT DRUMS (8 PHASE-LOCKED MORPHING WAVETABLE KEYFRAMES) --- */
+      /* --- ENGINE 5: 06 WT DRUMS (8 PHASE-LOCKED KEYFRAMES + NON-LINEAR JUMP MODES) --- */
       function buildWtPeriodicWaves() {
         const H = 48;
         const defs = [
-          // 0: SUB (pure 808 sine)
           (r, im) => { im[1] = 1.0; },
-          // 1: WARM (analog tom/kick warmth)
           (r, im) => { im[1] = 1.0; im[2] = 0.34; im[3] = 0.14; },
-          // 2: WOOD (hollow bongo/wood)
           (r, im) => { im[1] = 0.88; im[3] = 0.54; im[5] = -0.30; im[7] = 0.16; },
-          // 3: RIM (inharmonic rim/bell)
           (r, im) => { im[1] = 0.72; im[2] = 0.24; im[4] = 0.45; im[6] = 0.38; im[9] = 0.28; im[13] = 0.18; },
-          // 4: ZAP (swept resonant formant)
           (r, im) => {
             im[1] = 0.65;
             for (let k = 2; k < H; k++) {
-              const dist = (k - 8) / 3.2;
-              const env = Math.exp(-dist * dist) * 0.65;
-              im[k] = env * (k % 2 === 0 ? 1 : 0.7);
-              r[k] = env * 0.4;
+              const dist = (k - 8) / 3.2, env = Math.exp(-dist * dist) * 0.65;
+              im[k] = env * (k % 2 === 0 ? 1 : 0.7); r[k] = env * 0.4;
             }
           },
-          // 5: CLANG (metallic 808 cowbell/industrial cluster)
           (r, im) => { im[1] = 0.36; im[3] = 0.48; im[4] = 0.56; im[7] = 0.50; im[11] = 0.42; im[14] = 0.32; im[19] = 0.24; im[23] = 0.16; },
-          // 6: BIT (stepped digital wave)
-          (r, im) => {
-            for (let k = 1; k < 34; k++) {
-              if (k === 1 || k % 3 === 0 || k % 4 === 0) im[k] = (1 / Math.pow(k, 0.82)) * (k % 2 === 0 ? -0.8 : 1.0);
-            }
-          },
-          // 7: FUZZ (dense snare/glitch harmonic burst)
+          (r, im) => { for (let k = 1; k < 34; k++) { if (k === 1 || k % 3 === 0 || k % 4 === 0) im[k] = (1 / Math.pow(k, 0.82)) * (k % 2 === 0 ? -0.8 : 1.0); } },
           (r, im) => {
             im[1] = 0.45;
             for (let k = 2; k < H; k++) {
-              const s = Math.sin(k * 12.9898) * 43758.5453;
-              const frac = s - Math.floor(s);
-              im[k] = (frac * 2 - 1) * (0.55 / Math.sqrt(k));
-              r[k] = Math.cos(k * 7.13) * (0.35 / Math.sqrt(k));
+              const s = Math.sin(k * 12.9898) * 43758.5453, frac = s - Math.floor(s);
+              im[k] = (frac * 2 - 1) * (0.55 / Math.sqrt(k)); r[k] = Math.cos(k * 7.13) * (0.35 / Math.sqrt(k));
             }
           }
         ];
@@ -2200,7 +2191,7 @@ registerProcessor("pcm-tap-processor", PcmTapProcessor);
 
         const dryWt = ctx.createGain(); dryWt.gain.value = 0.85;
         const foldDrive = ctx.createGain(); foldDrive.gain.value = 0.2;
-        const foldShaper = ctx.createWaveShaper(); foldShaper.curve = makeFoldCurve(2.1); foldShaper.oversample = "2x";
+        const foldShaper = ctx.createWaveShaper(); foldShaper.curve = makeFoldCurve(2.1, 1025); foldShaper.oversample = "2x";
         const foldWet = ctx.createGain(); foldWet.gain.value = 0.15;
         wtSum.connect(dryWt);
         wtSum.connect(foldDrive); foldDrive.connect(foldShaper); foldShaper.connect(foldWet);
@@ -2215,7 +2206,6 @@ registerProcessor("pcm-tap-processor", PcmTapProcessor);
 
         bodyMix.connect(dcBlock); dcBlock.connect(bodyVca); bodyVca.connect(bodyFilter); bodyFilter.connect(resComp);
 
-        // Noise / Hat transient layer
         const noiseSrc = ctx.createBufferSource(); noiseSrc.buffer = master.noiseBuf; noiseSrc.loop = true;
         const noiseFilter = ctx.createBiquadFilter(); noiseFilter.type = "bandpass"; noiseFilter.frequency.value = 3200; noiseFilter.Q.value = 1.2;
         const noiseVca = ctx.createGain(); noiseVca.gain.value = 0;
@@ -2225,7 +2215,7 @@ registerProcessor("pcm-tap-processor", PcmTapProcessor);
         resComp.connect(voiceSum); noiseVca.connect(voiceSum);
 
         const voicePre = ctx.createGain(); voicePre.gain.value = 0.5;
-        const voiceClip = ctx.createWaveShaper(); voiceClip.curve = makeSafetyClipCurve(4097); voiceClip.oversample = "2x";
+        const voiceClip = ctx.createWaveShaper(); voiceClip.curve = makeSafetyClipCurve(2049); voiceClip.oversample = "2x";
         const voicePost = ctx.createGain(); voicePost.gain.value = 2.0;
         const vca = ctx.createGain(); vca.gain.value = 0;
 
@@ -2242,42 +2232,55 @@ registerProcessor("pcm-tap-processor", PcmTapProcessor);
       function applyWtDrumsMorph(time) {
         const a = engAudio.wtdrums;
         if (!a) return;
-        const t = time ?? (ctx.currentTime + 0.008);
+        const t = time ?? (ctx.currentTime + 0.012);
         const basePos = getEffectiveParam("wavePos");
+        const curve = getEffectiveParam("wtCurve");
         const envAge = Math.max(0, t - wtEnvState.trigTime);
         const envOffset = Math.abs(wtEnvState.offset) > 0.005 && envAge < wtEnvState.dur * 3.5
           ? wtEnvState.offset * Math.exp(-envAge / Math.max(0.012, wtEnvState.dur * 0.42))
           : 0;
         const pos = Math.max(0, Math.min(1, basePos + envOffset));
-        const scaled = pos * 7;
-        const idx0 = Math.min(7, Math.floor(scaled));
-        const idx1 = Math.min(7, idx0 + 1);
-        const frac = scaled - idx0;
 
-        for (let k = 0; k < 8; k++) {
-          let w = 0;
-          if (idx0 === idx1) w = k === idx0 ? 1.0 : 0.0;
-          else if (k === idx0) w = 1.0 - frac;
-          else if (k === idx1) w = frac;
-          a.wtGains[k].gain.setTargetAtTime(w, t, 0.008);
+        let weights = [0, 0, 0, 0, 0, 0, 0, 0];
+        let tau = 0.008;
+
+        if (curve < 0.34) {
+          // SMOOTH -> TIGHT S-curve interpolation
+          const scaled = pos * 7;
+          const idx0 = Math.min(7, Math.floor(scaled));
+          const idx1 = Math.min(7, idx0 + 1);
+          let frac = scaled - idx0;
+          if (curve >= 0.16) {
+            const sharp = (curve - 0.16) / 0.18;
+            const sCurve = frac < 0.5 ? 2 * frac * frac : 1 - 2 * (1 - frac) * (1 - frac);
+            frac = frac + (sCurve - frac) * sharp;
+            frac = Math.max(0, Math.min(1, (frac - 0.5) * (1 + sharp * 2.5) + 0.5));
+          }
+          if (idx0 === idx1) weights[idx0] = 1.0;
+          else { weights[idx0] = 1.0 - frac; weights[idx1] = frac; }
+        } else if (curve < 0.56) {
+          // STEP: discrete linear frame snap
+          const idx = Math.min(7, Math.floor(pos * 7.999));
+          weights[idx] = 1.0;
+          tau = 0.0055;
+        } else {
+          // JUMP A / B / C: non-linear permuted frame jumps
+          const mapIdx = curve < 0.72 ? 0 : curve < 0.86 ? 1 : 2;
+          const stepIdx = Math.min(7, Math.floor(pos * 7.999));
+          const frame = WT_JUMP_MAPS[mapIdx][stepIdx];
+          weights[frame] = 1.0;
+          tau = 0.0055;
         }
-      }
 
-      function silenceInactiveEngines(time) {
-        if (!ctx) return;
-        const t = time ?? ctx.currentTime;
-        if (state.engineId !== "rings") stopAllRingsVoices(t);
-        Object.keys(engAudio).forEach(k => {
-          if (k !== state.engineId && engAudio[k]?.vca) fadeOutParam(engAudio[k].vca.gain, t, 0.015, 0);
-        });
+        for (let k = 0; k < 8; k++) a.wtGains[k].gain.setTargetAtTime(weights[k], t, tau);
       }
 
       function applySynthParams(time, freqOverride) {
-        if (!ctx || !engAudio.hybrid) return;
-        const t = time ?? (ctx.currentTime + 0.010), tc = 0.018, refFreq = freqOverride ?? getFreqAtTime(t);
+        const a = engAudio[state.engineId];
+        if (!ctx || !a) return;
+        const t = time ?? (ctx.currentTime + 0.014), tc = 0.018, refFreq = freqOverride ?? getFreqAtTime(t);
 
         if (state.engineId === "hybrid") {
-          const a = engAudio.hybrid;
           const fmIndex = getEffectiveParam("fmIndex"), fmRatio = getRatioVal(getEffectiveParam("fmRatio"), RATIO_STOPS);
           const fmFine = (getEffectiveParam("fmFine") - 0.5) * 60, modShape = getEffectiveParam("modShape");
           const fold = getEffectiveParam("fold"), ringFb = getEffectiveParam("ringFb");
@@ -2300,7 +2303,6 @@ registerProcessor("pcm-tap-processor", PcmTapProcessor);
           a.filter.frequency.setTargetAtTime(cutoff, t, tc); a.filter.Q.setTargetAtTime(reso, t, tc);
           a.resComp.gain.setTargetAtTime(1.0 / (1 + reso * 0.085), t, tc);
         } else if (state.engineId === "buchla") {
-          const a = engAudio.buchla;
           const timbre = getEffectiveParam("timbre"), sym = (getEffectiveParam("symmetry") - 0.5) * 0.72;
           const modDep = getEffectiveParam("modDepth"), modRat = getRatioVal(getEffectiveParam("modRatio"), BUCHLA_RATIOS);
           const amDepth = getEffectiveParam("amDepth"), modShape = getEffectiveParam("modShape");
@@ -2316,11 +2318,9 @@ registerProcessor("pcm-tap-processor", PcmTapProcessor);
           a.lpgFilter.frequency.setTargetAtTime(Math.max(120, baseCut * 0.22), t, tc);
           a.lpgFilter.Q.setTargetAtTime(reso, t, tc); a.lpgComp.gain.setTargetAtTime(1.0 / (1 + reso * 0.10), t, tc);
         } else if (state.engineId === "rings") {
-          const a = engAudio.rings;
           a.woodBody.gain.setTargetAtTime(getEffectiveParam("subBody") * 4.2, t, tc);
           a.bodyFilter.frequency.setTargetAtTime(getCutoffHz(getEffectiveParam("cutoff")), t, tc);
         } else if (state.engineId === "analog") {
-          const a = engAudio.analog;
           const w1 = getEffectiveParam("osc1Wave"), l1 = getEffectiveParam("osc1Level");
           const w2 = getEffectiveParam("osc2Wave"), int2 = getDiscreteStop(getEffectiveParam("osc2Int"), ANALOG_INTERVALS);
           const det2 = getEffectiveParam("osc2Detune") * 32, l2 = getEffectiveParam("osc2Level");
@@ -2344,11 +2344,9 @@ registerProcessor("pcm-tap-processor", PcmTapProcessor);
           a.filter2.Q.setTargetAtTime(reso, t, tc); a.filter1.Q.setTargetAtTime(0.7 + reso * 0.12, t, tc);
           a.resComp.gain.setTargetAtTime(1.0 / (1 + reso * 0.08), t, tc);
         } else if (state.engineId === "granular") {
-          const a = engAudio.granular;
           a.filter.frequency.setTargetAtTime(getCutoffHz(getEffectiveParam("cutoff")), t, tc);
           a.filter.Q.setTargetAtTime(0.7 + getEffectiveParam("resonance") * 7.8, t, tc);
         } else if (state.engineId === "wtdrums") {
-          const a = engAudio.wtdrums;
           const baseHz = getWtBaseHz(getEffectiveParam("basePitch"));
           const track = getEffectiveParam("pitchTrack");
           const drumHz = Math.max(24, Math.min(2000, baseHz * Math.pow(refFreq / 130.81, track)));
@@ -2372,13 +2370,16 @@ registerProcessor("pcm-tap-processor", PcmTapProcessor);
       }
 
       function triggerEngineNote(freq, time, stepDur, gateDurOverride) {
-        if (!ctx || !engAudio.hybrid) return;
-        const tSafe = Math.max(ctx.currentTime + 0.012, time);
+        if (!ctx || !master) return;
+        ensureEngineBuilt(state.engineId);
+        const a = engAudio[state.engineId];
+        if (!a) return;
+        const tSafe = Math.max(ctx.currentTime + 0.022, time);
         recordFreqChange(freq, tSafe);
         const gateLen = gateDurOverride ?? (stepDur * 0.68);
 
         if (state.engineId === "hybrid") {
-          const a = engAudio.hybrid, fmRatio = getRatioVal(getEffectiveParam("fmRatio"), RATIO_STOPS), fmIndex = getEffectiveParam("fmIndex");
+          const fmRatio = getRatioVal(getEffectiveParam("fmRatio"), RATIO_STOPS), fmIndex = getEffectiveParam("fmIndex");
           a.carrier.frequency.setTargetAtTime(freq, tSafe, 0.008);
           a.subOsc.frequency.setTargetAtTime(freq * 0.5, tSafe, 0.008);
           a.modOsc.frequency.setTargetAtTime(freq * fmRatio, tSafe, 0.008);
@@ -2387,38 +2388,37 @@ registerProcessor("pcm-tap-processor", PcmTapProcessor);
           a.ringOsc.frequency.setTargetAtTime(freq * 0.502, tSafe, 0.008);
 
           const A = getAttackSec(getEffectiveParam("attack")), D = getDecaySec(getEffectiveParam("decay")), S = Math.max(0.001, getEffectiveParam("sustain") * 0.68);
-          const atkDur = Math.max(0.007, Math.min(A, gateLen * 0.78));
-          const atkEnd = tSafe + atkDur, relStart = Math.max(tSafe + gateLen, atkEnd + 0.004);
+          const atkEnd = tSafe + Math.min(A, gateLen * 0.78), relStart = Math.max(tSafe + gateLen, atkEnd + 0.004);
           scheduleParamEnv(a.vca.gain, tSafe, [
-            { t: tSafe, target: 0.78, linear: true, dur: atkDur },
+            { t: tSafe, target: 0.78, tau: Math.max(0.006, A * 0.36) },
             { t: atkEnd, target: S, tau: Math.max(0.014, D * 0.35) },
             { t: relStart, target: 0, tau: 0.035 + D * 0.18 }
           ]);
         } else if (state.engineId === "buchla") {
-          const a = engAudio.buchla, modRat = getRatioVal(getEffectiveParam("modRatio"), BUCHLA_RATIOS), modDep = getEffectiveParam("modDepth"), glide = getGlideSec(getEffectiveParam("glide"));
+          const modRat = getRatioVal(getEffectiveParam("modRatio"), BUCHLA_RATIOS), modDep = getEffectiveParam("modDepth"), glide = getGlideSec(getEffectiveParam("glide"));
           a.principal.frequency.setTargetAtTime(freq, tSafe, glide); a.subOsc.frequency.setTargetAtTime(freq * 0.5, tSafe, glide);
           a.modOsc.frequency.setTargetAtTime(freq * modRat, tSafe, glide); a.modTri.frequency.setTargetAtTime(freq * modRat, tSafe, glide);
           a.modGain.gain.setTargetAtTime(freq * Math.pow(modDep, 1.4) * 2.1, tSafe, 0.008);
 
           const strike = getEffectiveParam("strike"), baseCut = getCutoffHz(getEffectiveParam("cutoff"));
           const lpgDecay = 0.05 + Math.pow(getEffectiveParam("decay"), 1.8) * 1.55, hold = getEffectiveParam("sustain") * 0.65;
-          const atkDur = Math.max(0.007, 0.012 + (1 - strike) * 0.045), lpgGate = gateLen * 0.86;
+          const atk = 0.012 + (1 - strike) * 0.045, lpgGate = gateLen * 0.86;
           const peakOffset = Math.max(0, Math.min(8800, baseCut * (0.55 + strike * 1.15))), holdOffset = Math.max(0, baseCut * (0.04 + hold * 0.32));
 
           scheduleParamEnv(a.lpgEnvSrc.offset, tSafe, [
-            { t: tSafe, target: peakOffset, linear: true, dur: atkDur },
-            { t: tSafe + atkDur, target: holdOffset, tau: Math.max(0.02, lpgDecay * 0.30) },
-            { t: Math.max(tSafe + lpgGate, tSafe + atkDur + 0.004), target: 0, tau: Math.max(0.03, lpgDecay * 0.42) }
+            { t: tSafe, target: peakOffset, tau: Math.max(0.006, atk * 0.40) },
+            { t: tSafe + atk, target: holdOffset, tau: Math.max(0.02, lpgDecay * 0.30) },
+            { t: Math.max(tSafe + lpgGate, tSafe + atk + 0.004), target: 0, tau: Math.max(0.03, lpgDecay * 0.42) }
           ]);
           scheduleParamEnv(a.vca.gain, tSafe, [
-            { t: tSafe, target: 0.80, linear: true, dur: atkDur },
-            { t: tSafe + atkDur, target: Math.max(0.001, hold * 0.56), tau: Math.max(0.02, lpgDecay * 0.28) },
-            { t: Math.max(tSafe + lpgGate, tSafe + atkDur + 0.004), target: 0, tau: Math.max(0.03, lpgDecay * 0.42) }
+            { t: tSafe, target: 0.80, tau: Math.max(0.006, atk * 0.40) },
+            { t: tSafe + atk, target: Math.max(0.001, hold * 0.56), tau: Math.max(0.02, lpgDecay * 0.28) },
+            { t: Math.max(tSafe + lpgGate, tSafe + atk + 0.004), target: 0, tau: Math.max(0.03, lpgDecay * 0.42) }
           ]);
         } else if (state.engineId === "rings") {
           spawnRingsVoice(freq, tSafe, gateLen);
         } else if (state.engineId === "analog") {
-          const a = engAudio.analog, int2 = getDiscreteStop(getEffectiveParam("osc2Int"), ANALOG_INTERVALS);
+          const int2 = getDiscreteStop(getEffectiveParam("osc2Int"), ANALOG_INTERVALS);
           const oct3 = getDiscreteStop(getEffectiveParam("osc3Oct"), OSC3_OCTAVES), glide = getGlideSec(getEffectiveParam("glide"));
           a.osc1Tri.frequency.setTargetAtTime(freq, tSafe, glide); a.osc1Saw.frequency.setTargetAtTime(freq, tSafe, glide); a.osc1Sqr.frequency.setTargetAtTime(freq, tSafe, glide);
           a.osc2Saw.frequency.setTargetAtTime(freq * Math.pow(2, int2 / 12), tSafe, glide); a.osc2Sqr.frequency.setTargetAtTime(freq * Math.pow(2, int2 / 12), tSafe, glide);
@@ -2426,31 +2426,28 @@ registerProcessor("pcm-tap-processor", PcmTapProcessor);
 
           const A = getAttackSec(getEffectiveParam("attack")), D = getDecaySec(getEffectiveParam("decay")), S = Math.max(0.001, getEffectiveParam("sustain") * 0.74);
           const filtD = getDecaySec(getEffectiveParam("filtDecay")), envOffsetPeak = Math.min(9000, getEffectiveParam("envAmt") * 7200);
-          const atkDur = Math.max(0.008, Math.min(A, gateLen * 0.78));
-          const atkEnd = tSafe + atkDur, relStart = Math.max(tSafe + gateLen, atkEnd + 0.004);
+          const atkEnd = tSafe + Math.min(A, gateLen * 0.78), relStart = Math.max(tSafe + gateLen, atkEnd + 0.004);
 
           scheduleParamEnv(a.filtEnvSrc.offset, tSafe, [
-            { t: tSafe, target: envOffsetPeak, linear: true, dur: atkDur },
+            { t: tSafe, target: envOffsetPeak, tau: Math.max(0.007, A * 0.36) },
             { t: atkEnd, target: 0, tau: Math.max(0.015, filtD * 0.30) }
           ]);
           scheduleParamEnv(a.vca.gain, tSafe, [
-            { t: tSafe, target: 0.85, linear: true, dur: atkDur },
+            { t: tSafe, target: 0.85, tau: Math.max(0.006, A * 0.36) },
             { t: atkEnd, target: S, tau: Math.max(0.014, D * 0.35) },
             { t: relStart, target: 0, tau: 0.035 + D * 0.20 }
           ]);
         } else if (state.engineId === "granular") {
-          const a = engAudio.granular, A = getAttackSec(getEffectiveParam("attack")), D = getDecaySec(getEffectiveParam("decay"));
+          const A = getAttackSec(getEffectiveParam("attack")), D = getDecaySec(getEffectiveParam("decay"));
           const S = Math.max(0.001, getEffectiveParam("sustain") * 0.88), granGate = Math.max(0.02, gateLen * 1.15);
-          const atkDur = Math.max(0.008, Math.min(A, granGate * 0.75));
-          const atkEnd = tSafe + atkDur, relStart = Math.max(tSafe + granGate, atkEnd + 0.004);
+          const atkEnd = tSafe + Math.min(A, granGate * 0.75), relStart = Math.max(tSafe + granGate, atkEnd + 0.004);
           scheduleParamEnv(a.vca.gain, tSafe, [
-            { t: tSafe, target: 1.0, linear: true, dur: atkDur },
+            { t: tSafe, target: 1.0, tau: Math.max(0.006, A * 0.38) },
             { t: atkEnd, target: S, tau: Math.max(0.015, D * 0.4) },
             { t: relStart, target: 0, tau: 0.045 + D * 0.25 }
           ]);
         } else if (state.engineId === "wtdrums") {
-          const a = engAudio.wtdrums;
-          scheduleParamEnv(a.vca.gain, tSafe, [{ t: tSafe, target: 1.0, linear: true, dur: 0.006 }]);
+          scheduleParamEnv(a.vca.gain, tSafe, [{ t: tSafe, target: 1.0, tau: 0.006 }]);
 
           const baseHz = getWtBaseHz(getEffectiveParam("basePitch"));
           const track = getEffectiveParam("pitchTrack");
@@ -2461,38 +2458,34 @@ registerProcessor("pcm-tap-processor", PcmTapProcessor);
             ? drumHz * pEnvNorm * 4.5
             : -Math.min(drumHz * 0.65, drumHz * Math.abs(pEnvNorm) * 0.65);
 
-          a.pitchSrc.offset.setTargetAtTime(drumHz, tSafe, 0.005);
-          a.fmOsc.frequency.setTargetAtTime(drumHz * 2.71, tSafe, 0.005);
-          a.fmDepthGain.gain.setTargetAtTime(drumHz * getEffectiveParam("fmAmt") * 3.8, tSafe, 0.005);
+          a.pitchSrc.offset.setTargetAtTime(drumHz, tSafe, 0.006);
+          a.fmOsc.frequency.setTargetAtTime(drumHz * 2.71, tSafe, 0.006);
+          a.fmDepthGain.gain.setTargetAtTime(drumHz * getEffectiveParam("fmAmt") * 3.8, tSafe, 0.006);
 
           scheduleParamEnv(a.pitchEnvSrc.offset, tSafe, [
-            { t: tSafe, target: dropHz, linear: true, dur: 0.005 },
-            { t: tSafe + 0.005, target: 0, tau: Math.max(0.006, pDec * 0.35) }
+            { t: tSafe, target: dropHz, tau: 0.0055 },
+            { t: tSafe + 0.008, target: 0, tau: Math.max(0.006, pDec * 0.35) }
           ]);
 
           scheduleParamEnv(a.fmEnvVca.gain, tSafe, [
-            { t: tSafe, target: 1.0, linear: true, dur: 0.005 },
-            { t: tSafe + 0.005, target: 0, tau: Math.max(0.008, pDec * 0.40) }
+            { t: tSafe, target: 1.0, tau: 0.0055 },
+            { t: tSafe + 0.008, target: 0, tau: Math.max(0.008, pDec * 0.40) }
           ]);
 
           const bodyDec = getWtBodyDecSec(getEffectiveParam("decay"));
           scheduleParamEnv(a.bodyVca.gain, tSafe, [
-            { t: tSafe, target: 0.90, linear: true, dur: 0.006 },
-            { t: tSafe + 0.006, target: 0, tau: Math.max(0.012, bodyDec * 0.32) }
+            { t: tSafe, target: 0.90, tau: 0.0055 },
+            { t: tSafe + 0.010, target: 0, tau: Math.max(0.012, bodyDec * 0.32) }
           ]);
 
           const noiseMix = getEffectiveParam("noiseMix");
           const noiseDec = getWtNoiseDecSec(getEffectiveParam("noiseDecay"));
           scheduleParamEnv(a.noiseVca.gain, tSafe, [
-            { t: tSafe, target: noiseMix * 0.72, linear: true, dur: 0.005 },
-            { t: tSafe + 0.005, target: 0, tau: Math.max(0.008, noiseDec * 0.32) }
+            { t: tSafe, target: noiseMix * 0.72, tau: 0.0055 },
+            { t: tSafe + 0.008, target: 0, tau: Math.max(0.008, noiseDec * 0.32) }
           ]);
 
-          wtEnvState = {
-            trigTime: tSafe,
-            dur: pDec,
-            offset: (getEffectiveParam("wtEnv") - 0.5) * 1.4
-          };
+          wtEnvState = { trigTime: tSafe, dur: pDec, offset: (getEffectiveParam("wtEnv") - 0.5) * 1.4 };
           applyWtDrumsMorph(tSafe);
         }
       }
@@ -2500,7 +2493,8 @@ registerProcessor("pcm-tap-processor", PcmTapProcessor);
       /* --- GRANULAR CLOUD SCHEDULER --- */
       let nextGrainTime = 0;
       function tickGranularGrains() {
-        if (!ctx || !state.running || state.engineId !== "granular" || !granularBuffer || isMicSampling) return;
+        const a = engAudio.granular;
+        if (!ctx || !state.running || state.engineId !== "granular" || !a || !granularBuffer || isMicSampling) return;
         if (granularBuffer._pendingChannels) granularBuffer = materializePendingBuffer(granularBuffer);
         const pos = getEffectiveParam("pos"), span = 0.04 + getEffectiveParam("span") * 0.96;
         const grainDur = 0.028 + getEffectiveParam("grainSize") * 0.35, density = 3 + getEffectiveParam("density") * 28;
@@ -2508,9 +2502,9 @@ registerProcessor("pcm-tap-processor", PcmTapProcessor);
         const pitchTrack = getEffectiveParam("pitchTrack"), spray = getEffectiveParam("spray");
         const detune = getEffectiveParam("detune"), shimmer = getEffectiveParam("shimmer"), refFreq = getFreqAtTime(ctx.currentTime);
         const period = 1 / density;
-        if (nextGrainTime < ctx.currentTime + 0.012) nextGrainTime = ctx.currentTime + 0.016;
+        if (nextGrainTime < ctx.currentTime + 0.022) nextGrainTime = ctx.currentTime + 0.025;
 
-        while (nextGrainTime < ctx.currentTime + 0.09) {
+        while (nextGrainTime < ctx.currentTime + 0.11) {
           const bufDur = granularBuffer.duration, jitter = (Math.random() - 0.5) * spray * 0.26;
           const normStart = ((pos + Math.random() * span + jitter) % 1 + 1) % 1;
           const rawOffset = normStart * Math.max(0.04, bufDur - 0.05);
@@ -2523,14 +2517,14 @@ registerProcessor("pcm-tap-processor", PcmTapProcessor);
           const src = ctx.createBufferSource(); src.buffer = granularBuffer; src.playbackRate.value = rate;
           const g = ctx.createGain(), amp = Math.min(0.68, 0.88 / Math.sqrt(Math.max(1, density * playDur)));
           const t0 = nextGrainTime;
-          const atkTime = Math.max(0.006, playDur * (0.22 + shape * 0.28));
-          const relTime = Math.max(0.006, playDur - atkTime);
+          const atkTime = Math.max(0.007, playDur * (0.22 + shape * 0.28));
+          const relTime = Math.max(0.007, playDur - atkTime);
           const envTotal = atkTime + relTime;
 
           g.gain.setValueAtTime(0, t0);
           g.gain.linearRampToValueAtTime(amp, t0 + atkTime);
           g.gain.linearRampToValueAtTime(0, t0 + envTotal);
-          src.connect(g); g.connect(engAudio.granular.grainBus);
+          src.connect(g); g.connect(a.grainBus);
           src.start(t0, safeOffset, envTotal * rate + 0.015);
           activeGrainsVis.push({ norm: normStart, born: performance.now(), dur: envTotal * 1000 });
           if (activeGrainsVis.length > 32) activeGrainsVis.shift();
@@ -2582,7 +2576,7 @@ registerProcessor("pcm-tap-processor", PcmTapProcessor);
       function setLiveFeed(on) {
         state.liveFeedOn = Boolean(on);
         if (ctx && master && master.liveOutputGate) {
-          master.liveOutputGate.gain.setTargetAtTime(state.liveFeedOn ? 1.0 : 0.0, ctx.currentTime + 0.006, 0.012);
+          master.liveOutputGate.gain.setTargetAtTime(state.liveFeedOn ? 1.0 : 0.0, ctx.currentTime + 0.010, 0.012);
         }
         updateTopTransportUI();
         scheduleSessionSave();
@@ -2597,11 +2591,10 @@ registerProcessor("pcm-tap-processor", PcmTapProcessor);
 
       function syncAllMixerChannels(time) {
         if (!ctx || !master) return;
-        const t = time ?? (ctx.currentTime + 0.008), soloOn = anySoloActive();
+        const t = time ?? (ctx.currentTime + 0.012), soloOn = anySoloActive();
         if (master.liveOutputGate) {
           master.liveOutputGate.gain.setTargetAtTime(state.liveFeedOn ? 1.0 : 0.0, t, 0.012);
         }
-
         tracks.forEach(tr => {
           if (!tr.nodes) return;
           const audible = state.mixEnabled && tr.buffer && !tr.muted && (!soloOn || tr.solo);
@@ -2613,19 +2606,17 @@ registerProcessor("pcm-tap-processor", PcmTapProcessor);
 
       function stopTrackPlayback(tr, time) {
         if (!ctx || !tr) return;
-        const t = Math.max(ctx.currentTime + 0.002, time ?? ctx.currentTime);
+        const t = Math.max(ctx.currentTime + 0.008, time ?? ctx.currentTime);
         if (tr.activeGain) {
           try {
             tr.activeGain.gain.cancelScheduledValues(t);
-            tr.activeGain.gain.setTargetAtTime(0, t, 0.004);
+            tr.activeGain.gain.setTargetAtTime(0, t, 0.005);
           } catch (e) {}
         }
         if (tr.activeSource) {
-          const oldSrc = tr.activeSource;
-          const oldGain = tr.activeGain;
-          tr.activeSource = null;
-          tr.activeGain = null;
-          try { oldSrc.stop(t + 0.022); } catch (e) {}
+          const oldSrc = tr.activeSource, oldGain = tr.activeGain;
+          tr.activeSource = null; tr.activeGain = null;
+          try { oldSrc.stop(t + 0.025); } catch (e) {}
           setTimeout(() => { try { if (oldGain) oldGain.disconnect(); } catch (e) {} }, Math.max(60, (t - ctx.currentTime) * 1000 + 60));
         }
       }
@@ -2643,19 +2634,16 @@ registerProcessor("pcm-tap-processor", PcmTapProcessor);
       function triggerTrackLockAtTime(tr, time, offsetSec = 0) {
         if (!ctx || !tr.buffer || !tr.nodes) return;
         if (tr.buffer._pendingChannels) tr.buffer = materializePendingBuffer(tr.buffer);
-        const tSafe = Math.max(ctx.currentTime + 0.008, time);
+        const tSafe = Math.max(ctx.currentTime + 0.015, time);
         stopTrackPlayback(tr, tSafe);
 
         const src = ctx.createBufferSource();
-        src.buffer = tr.buffer;
-        src.loop = false;
+        src.buffer = tr.buffer; src.loop = false;
         const rate = getTrackTempoMatch(tr).rate;
         src.playbackRate.setValueAtTime(rate, tSafe);
 
         const safeOff = offsetSec > 0.001 && offsetSec < tr.buffer.duration - 0.02 ? offsetSec : 0;
-        tr.playStartTime = tSafe;
-        tr.playOffset = safeOff;
-        tr.playRate = rate;
+        tr.playStartTime = tSafe; tr.playOffset = safeOff; tr.playRate = rate;
 
         const srcGain = ctx.createGain();
         srcGain.gain.setValueAtTime(0, tSafe);
@@ -2663,8 +2651,7 @@ registerProcessor("pcm-tap-processor", PcmTapProcessor);
         src.connect(srcGain); srcGain.connect(tr.nodes.gainNode);
         src.start(tSafe, safeOff);
 
-        tr.activeSource = src;
-        tr.activeGain = srcGain;
+        tr.activeSource = src; tr.activeGain = srcGain;
         src.onended = () => {
           if (tr.activeSource === src) { tr.activeSource = null; tr.activeGain = null; }
           try { srcGain.disconnect(); } catch (e) {}
@@ -2674,7 +2661,7 @@ registerProcessor("pcm-tap-processor", PcmTapProcessor);
       function triggerTrackFreeAtTime(tr, time, offsetSec = 0) {
         if (!ctx || !tr.buffer || !tr.nodes) return;
         if (tr.buffer._pendingChannels) tr.buffer = materializePendingBuffer(tr.buffer);
-        const tSafe = Math.max(ctx.currentTime + 0.008, time);
+        const tSafe = Math.max(ctx.currentTime + 0.015, time);
         stopTrackPlayback(tr, tSafe);
 
         const src = ctx.createBufferSource();
@@ -2683,9 +2670,7 @@ registerProcessor("pcm-tap-processor", PcmTapProcessor);
         src.playbackRate.setValueAtTime(rate, tSafe);
         const safeOff = tr.buffer.duration > 0 ? (offsetSec % tr.buffer.duration) : 0;
 
-        tr.playStartTime = tSafe;
-        tr.playOffset = safeOff;
-        tr.playRate = rate;
+        tr.playStartTime = tSafe; tr.playOffset = safeOff; tr.playRate = rate;
 
         const srcGain = ctx.createGain();
         srcGain.gain.setValueAtTime(0, tSafe);
@@ -2693,8 +2678,7 @@ registerProcessor("pcm-tap-processor", PcmTapProcessor);
         src.connect(srcGain); srcGain.connect(tr.nodes.gainNode);
         src.start(tSafe, safeOff);
 
-        tr.activeSource = src;
-        tr.activeGain = srcGain;
+        tr.activeSource = src; tr.activeGain = srcGain;
         src.onended = () => {
           if (tr.activeSource === src) { tr.activeSource = null; tr.activeGain = null; }
           try { srcGain.disconnect(); } catch (e) {}
@@ -2707,10 +2691,9 @@ registerProcessor("pcm-tap-processor", PcmTapProcessor);
         const elapsed = Math.max(0, tNow - tr.playStartTime) * tr.playRate;
         tr.playOffset = (tr.playOffset + elapsed) % tr.buffer.duration;
         tr.playStartTime = tNow;
-
         const newRate = (tr.mode === "phase" || tr.isFreeLen) ? (1 + tr.phaseDrift) : getTrackTempoMatch(tr).rate;
         tr.playRate = newRate;
-        tr.activeSource.playbackRate.setTargetAtTime(newRate, tNow + 0.006, 0.025);
+        tr.activeSource.playbackRate.setTargetAtTime(newRate, tNow + 0.010, 0.025);
       }
 
       function setTrackMode(idx, mode) {
@@ -2742,21 +2725,16 @@ registerProcessor("pcm-tap-processor", PcmTapProcessor);
           playBtn.classList.toggle("paused", !state.running && state.paused);
           playLabel.textContent = state.running ? "STOP" : (state.paused ? "RESUME" : "START");
         }
-
         const liveBtn = document.getElementById("liveToggleBtn");
         if (liveBtn) {
           liveBtn.classList.toggle("active", state.liveFeedOn);
           liveBtn.textContent = state.liveFeedOn ? "LIVE" : "LIVE OFF";
         }
-
         const mixBtn = document.getElementById("mixToggleBtn");
         if (mixBtn) {
           mixBtn.classList.toggle("active", state.mixEnabled && loadedCount > 0);
-          mixBtn.textContent = loadedCount > 0
-            ? (state.mixEnabled ? `MIX:${loadedCount}` : `MIX OFF`)
-            : "MIX:0";
+          mixBtn.textContent = loadedCount > 0 ? (state.mixEnabled ? `MIX:${loadedCount}` : `MIX OFF`) : "MIX:0";
         }
-
         const mixStartBtn = document.getElementById("mixStartBtn");
         const mixPauseBtn = document.getElementById("mixPauseBtn");
         if (mixStartBtn) mixStartBtn.classList.toggle("active", state.running);
@@ -2791,9 +2769,7 @@ registerProcessor("pcm-tap-processor", PcmTapProcessor);
           const isBarOne = (mStep === 0);
           const barNumForDisplay = state.masterBarTotal + 1;
           const barDelayMs = Math.max(0, (time - ctx.currentTime) * 1000);
-          setTimeout(() => {
-            if (state.running) state.audibleBar = barNumForDisplay;
-          }, barDelayMs);
+          setTimeout(() => { if (state.running) state.audibleBar = barNumForDisplay; }, barDelayMs);
 
           if (stemCapState === "recording") {
             stemCapBarsRecorded++;
@@ -2801,9 +2777,7 @@ registerProcessor("pcm-tap-processor", PcmTapProcessor);
               finalizeTrackCaptureAt(time, stemCapTargetBars, false);
             } else {
               const barNum = stemCapBarsRecorded + 1;
-              setTimeout(() => {
-                if (stemCapState === "recording" || stemCapState === "finishing") { stemCapUiBar = barNum; updateCaptureStatusUI(); }
-              }, barDelayMs);
+              setTimeout(() => { if (stemCapState === "recording" || stemCapState === "finishing") { stemCapUiBar = barNum; updateCaptureStatusUI(); } }, barDelayMs);
             }
           } else if (stemCapState === "finishing") {
             stemCapBarsRecorded++;
@@ -2844,7 +2818,7 @@ registerProcessor("pcm-tap-processor", PcmTapProcessor);
         }
       }
 
-      function scheduleTuringStep(stepIndex, time, stepDur) {
+function scheduleTuringStep(stepIndex, time, stepDur) {
         const step = state.steps[stepIndex];
         let mutated = false;
         if (state.drift > 0.001 && Math.random() < state.drift) {
@@ -2904,7 +2878,7 @@ registerProcessor("pcm-tap-processor", PcmTapProcessor);
         if (now - masterNextTime > 0.25 || now - tmNextTime > 0.25) {
           masterNextTime = now + 0.04; tmNextTime = now + 0.04; nextGrainTime = now + 0.04;
         }
-        const lookahead = 0.11, masterStepDur = 60 / state.tempo / 4, baseTmDur = masterStepDur / state.tmRate;
+        const lookahead = 0.12, masterStepDur = 60 / state.tempo / 4, baseTmDur = masterStepDur / state.tmRate;
         let guard = 0;
         while ((masterNextTime < now + lookahead || tmNextTime < now + lookahead) && guard++ < 24) {
           if (masterNextTime <= tmNextTime) {
@@ -2926,7 +2900,11 @@ registerProcessor("pcm-tap-processor", PcmTapProcessor);
         if (!ctx) return;
         stopAllRingsVoices(ctx.currentTime);
         stopAllTracks(ctx.currentTime);
-        Object.values(engAudio).forEach(a => { if (a?.vca) fadeOutParam(a.vca.gain, ctx.currentTime, 0.025, 0); });
+        Object.values(engAudio).forEach(a => {
+          if (a?.vca) fadeOutParam(a.vca.gain, ctx.currentTime, 0.025, 0);
+          if (a?.bodyVca) fadeOutParam(a.bodyVca.gain, ctx.currentTime, 0.020, 0);
+          if (a?.noiseVca) fadeOutParam(a.noiseVca.gain, ctx.currentTime, 0.020, 0);
+        });
         activeNoteLabel = "—";
         document.getElementById("noteReadout").textContent = "—";
       }
@@ -2951,7 +2929,7 @@ registerProcessor("pcm-tap-processor", PcmTapProcessor);
         const startT = ctx.currentTime + 0.06;
         transportRunStartAudioTime = startT;
         masterNextTime = startT; tmNextTime = startT; nextGrainTime = startT;
-        syncAllMixerChannels(ctx.currentTime + 0.01);
+        syncAllMixerChannels(ctx.currentTime + 0.014);
 
         if (wasPaused) {
           tracks.forEach(tr => {
@@ -3136,7 +3114,7 @@ registerProcessor("pcm-tap-processor", PcmTapProcessor);
         capFill.style.width = `${(pct * 100).toFixed(1)}%`;
       }
 
-function evalWave(wave, phase, mod) {
+      function evalWave(wave, phase, mod) {
         const p = phase % 1;
         switch (wave) {
           case "SIN": return Math.sin(p * Math.PI * 2);
@@ -3183,9 +3161,9 @@ function evalWave(wave, phase, mod) {
         );
         if (ctx && ctx.state === "running" && state.running) {
           if (hasActiveSynthMod) {
-            applySynthParams(ctx.currentTime + 0.012);
+            applySynthParams(ctx.currentTime + 0.016);
           } else if (state.engineId === "wtdrums" && Math.abs(wtEnvState.offset) > 0.005 && (ctx.currentTime - wtEnvState.trigTime) < wtEnvState.dur * 3.5) {
-            applyWtDrumsMorph(ctx.currentTime + 0.012);
+            applyWtDrumsMorph(ctx.currentTime + 0.016);
           }
         }
 
@@ -3195,10 +3173,10 @@ function evalWave(wave, phase, mod) {
             pumpWasActive = true;
             const beatPhase = ((ctx.currentTime * state.tempo) / 60) % 1;
             const curve = Math.pow(beatPhase, 0.55);
-            fxNodes.pumpGain.gain.setTargetAtTime((1 - pumpAmt * 0.86) + pumpAmt * 0.86 * curve, ctx.currentTime + 0.008, 0.012);
+            fxNodes.pumpGain.gain.setTargetAtTime((1 - pumpAmt * 0.86) + pumpAmt * 0.86 * curve, ctx.currentTime + 0.012, 0.012);
           } else if (pumpWasActive) {
             pumpWasActive = false;
-            fxNodes.pumpGain.gain.setTargetAtTime(1.0, ctx.currentTime + 0.008, 0.025);
+            fxNodes.pumpGain.gain.setTargetAtTime(1.0, ctx.currentTime + 0.012, 0.025);
           }
         }
 
@@ -3445,7 +3423,7 @@ function evalWave(wave, phase, mod) {
             scheduleSessionSave();
 
             if (state.running) {
-              const playAt = ctx.currentTime + 0.015;
+              const playAt = ctx.currentTime + 0.020;
               const elapsed = Math.max(0, playAt - barEndAudioTime);
               const offsetSec = elapsed % buf.duration;
               if (tr.isFreeLen) triggerTrackFreeAtTime(tr, playAt, offsetSec);
@@ -3554,8 +3532,8 @@ function evalWave(wave, phase, mod) {
         renderMixerTracks();
         scheduleSessionSave();
         if (state.running && ctx) {
-          if (tr.mode === "phase" || tr.isFreeLen) triggerTrackFreeAtTime(tr, ctx.currentTime + 0.015, 0);
-          else triggerTrackLockAtTime(tr, ctx.currentTime + 0.015, 0);
+          if (tr.mode === "phase" || tr.isFreeLen) triggerTrackFreeAtTime(tr, ctx.currentTime + 0.020, 0);
+          else triggerTrackLockAtTime(tr, ctx.currentTime + 0.020, 0);
         }
         document.getElementById("recStatus").textContent = `COMMITTED → T0${trackIdx + 1}`;
       }
@@ -3876,7 +3854,8 @@ function evalWave(wave, phase, mod) {
         document.getElementById("val-gate").textContent = `${Math.round(state.gateDensity * 100)}%`;
         updateTmRateButtons(); applySeqModeUI(); buildArpUI(); buildSynthUI(); buildModulators();
         buildFxSliders(); renderMixerFaderBank(); renderMixerTracks(); syncAllSliderVisuals(); renderMatrix();
-        silenceInactiveEngines(); applySynthParams(); applyPerformanceFx(); scheduleSessionSave();
+        if (ctx) activateEngineRouting(state.engineId);
+        applySynthParams(); applyPerformanceFx(); scheduleSessionSave();
 
         const st = document.getElementById("presetStatus"); st.textContent = `LOADED P0${slot + 1}`;
         setTimeout(() => { st.textContent = "LOCAL"; }, 1400);
@@ -4048,7 +4027,8 @@ function evalWave(wave, phase, mod) {
 
       function selectEngine(newId) {
         if (!ENGINES[newId]) return;
-        state.engineId = newId; silenceInactiveEngines();
+        state.engineId = newId;
+        if (ctx) activateEngineRouting(newId);
         const validIds = new Set(["none", ...(state.seqMode === "turing" ? ["gateDensity"] : ARP_PARAMS.map(p => `arp:${p.id}`)), ...getCurrentEngine().params.map(p => p.id)]);
         state.mods.forEach(m => { if (!validIds.has(m.target)) m.target = "none"; });
         document.getElementById("synthPage").scrollTop = 0;
