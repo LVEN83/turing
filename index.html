@@ -20,7 +20,7 @@
     }
     * { box-sizing: border-box; margin: 0; padding: 0; -webkit-tap-highlight-color: transparent; -webkit-user-select: none; user-select: none; }
     html, body { width: 100%; height: 100dvh; overflow: hidden; background: var(--bg); color: var(--fg); font-family: var(--font-sans); font-weight: 300; -webkit-font-smoothing: antialiased; }
-    .app { display: flex; flex-direction: column; width: 100%; height: 100dvh; padding-top: var(--safe-top); padding-bottom: var(--safe-bottom); }
+    .app { display: flex; flex-direction: column; width: 100%; height: 100dvh; padding-top: var(--safe-top); padding-bottom: var(--safe-bottom); position: relative; }
 
     .topbar { display: flex; align-items: center; padding: 8px 14px 6px; border-bottom: 1px solid var(--line); flex-shrink: 0; }
     .nav-tabs { width: 100%; display: flex; justify-content: space-between; align-items: center; gap: 4px; }
@@ -39,6 +39,7 @@
 
     .toggle-btn { background: none; border: 1px solid var(--line-strong); color: var(--muted); font-family: var(--font-mono); font-size: 8.5px; letter-spacing: 0.10em; padding: 5px 7px; cursor: pointer; white-space: nowrap; transition: background 0.15s ease, color 0.15s ease, border-color 0.15s ease; }
     .toggle-btn.active { background: var(--fg); color: var(--bg); border-color: var(--fg); }
+    .toggle-btn.armed { border-color: var(--fg); border-style: dashed; color: var(--fg); }
     .toggle-btn:disabled { opacity: 0.3; pointer-events: none; }
 
     .cap-quick-btn { background: none; border: 1px solid var(--line-strong); color: var(--fg); font-family: var(--font-mono); font-size: 8.5px; letter-spacing: 0.08em; padding: 5px 8px; cursor: pointer; white-space: nowrap; font-variant-numeric: tabular-nums; display: flex; align-items: center; gap: 5px; }
@@ -131,8 +132,6 @@
     .mod-select-wrap span { font-family: var(--font-mono); font-size: 9px; color: var(--muted); letter-spacing: 0.1em; }
     .mod-card .slider-track { height: 21px; }
     .util-stack { display: flex; flex-direction: column; gap: 16px; }
-    .session-bar { display: flex; justify-content: space-between; align-items: center; border-bottom: 1px solid var(--line); padding-bottom: 12px; gap: 8px; }
-    .session-info { display: flex; align-items: baseline; gap: 10px; }
     .presets-list { display: flex; flex-direction: column; }
     .preset-row { display: flex; justify-content: space-between; align-items: center; padding: 8px 0; border-top: 1px solid var(--line); gap: 8px; }
     .preset-row:last-child { border-bottom: 1px solid var(--line); }
@@ -188,15 +187,30 @@
     .track-id { font-family: var(--font-mono); font-size: 10px; letter-spacing: 0.15em; color: var(--fg); font-weight: 500; flex-shrink: 0; }
     .track-meta { font-family: var(--font-mono); font-size: 8.5px; color: var(--muted); letter-spacing: 0.05em; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
     .track-subrow { display: flex; justify-content: space-between; align-items: center; gap: 6px; }
-    .track-sliders-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
     .track-card .label-txt { font-size: 8.5px; letter-spacing: 0.10em; }
     .track-card .slider-val { font-size: 8.5px; }
     .track-card .slider-track { height: 22px; }
+
     .fx-grid { display: flex; flex-direction: column; gap: 10px; flex-shrink: 0; }
     .fx-grid.bypassed { opacity: 0.45; transition: opacity 0.18s ease; }
     .fx-subhead { display: flex; justify-content: space-between; align-items: baseline; border-bottom: 1px solid var(--line); padding: 4px 0; font-family: var(--font-mono); font-size: 8.5px; letter-spacing: 0.14em; color: var(--fg); }
     .fx-subnote { color: var(--muted); font-size: 8px; letter-spacing: 0.08em; }
     .mix-bottom-actions { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; flex-shrink: 0; }
+
+    /* MODAL OVERLAY FOR PER-TRACK FX */
+    .fx-modal-backdrop {
+      display: none; position: fixed; inset: 0; background: rgba(0, 0, 0, 0.45);
+      z-index: 1000; justify-content: center; align-items: flex-end;
+    }
+    .fx-modal-backdrop.open { display: flex; }
+    .fx-modal-sheet {
+      width: 100%; max-width: 480px; max-height: 86dvh; background: var(--bg);
+      border-top: 1px solid var(--fg); padding: 14px 18px 26px; display: flex; flex-direction: column;
+      gap: 12px; overflow-y: auto; overscroll-behavior-y: contain;
+    }
+    .fx-modal-head { display: flex; justify-content: space-between; align-items: center; border-bottom: 1px solid var(--line); padding-bottom: 8px; }
+    .fx-modal-title { font-family: var(--font-mono); font-size: 11px; letter-spacing: 0.16em; font-weight: 500; }
+    .auto-eq-box { border: 1px solid var(--line-strong); padding: 10px; display: flex; flex-direction: column; gap: 8px; }
   </style>
 </head>
 <body>
@@ -217,6 +231,7 @@
           <span class="play-dot"></span>
           <span id="playLabel">START</span>
         </button>
+        <button class="toggle-btn" id="newSessionBtn" title="New Session">NEW</button>
         <button class="toggle-btn active" id="liveToggleBtn" title="Toggle Live Synth Output">LIVE</button>
         <button class="toggle-btn" id="mixToggleBtn" title="Toggle Mix Tracks On/Off">MIX</button>
       </div>
@@ -257,6 +272,24 @@
             <div class="select-row">
               <span class="label-txt">Scale</span>
               <select class="minimal-select" id="scaleSelect"></select>
+            </div>
+
+            <div class="select-row">
+              <span class="label-txt">Key / Root</span>
+              <select class="minimal-select" id="rootKeySelect">
+                <option value="0">C</option>
+                <option value="1">C#</option>
+                <option value="2">D</option>
+                <option value="3">D#</option>
+                <option value="4">E</option>
+                <option value="5">F</option>
+                <option value="6">F#</option>
+                <option value="7">G</option>
+                <option value="8">G#</option>
+                <option value="9">A</option>
+                <option value="10">A#</option>
+                <option value="11">B</option>
+              </select>
             </div>
 
             <div class="slider-block" data-tm="tempo">
@@ -347,14 +380,6 @@
         <!-- PAGE 04: UTIL -->
         <section class="page scroll-flow" data-page-index="3">
           <div class="util-stack">
-            <div class="session-bar">
-              <div class="session-info">
-                <span class="title">Session</span>
-                <span class="slider-val" id="sessionStatus">AUTO-SAVED</span>
-              </div>
-              <button class="micro-btn" id="newSessionBtn">NEW SESSION</button>
-            </div>
-
             <div>
               <div class="section-head">
                 <span class="title">5 Global Presets</span>
@@ -427,42 +452,114 @@
           <div class="tracks-list" id="tracksList"></div>
 
           <div class="synth-divider" style="display:flex;justify-content:space-between;align-items:center;">
-            <span>MASTER PERFORMANCE FX</span>
+            <span>MASTER GLOBAL FX</span>
             <div class="preset-actions">
               <span class="slider-val" id="fxModeReadout" style="margin-right:4px;">BYPASSED</span>
               <button class="micro-btn" id="fxEnableBtn">FX: OFF</button>
             </div>
           </div>
           <div class="fx-grid bypassed" id="fxSection">
-            <div class="fx-subhead">
-              <span>GLOBAL FX</span>
-              <span class="fx-subnote">ENTIRE MIX</span>
-            </div>
             <div id="fxGlobalSliders" class="fx-grid"></div>
+          </div>
 
-            <div class="fx-subhead" style="margin-top:4px;">
-              <span>SEND FX</span>
-              <span class="fx-subnote">USES TRACK SEND</span>
+          <!-- AUTO EQ (OPTION B: CONTENT-AWARE ENERGY SEPARATION) -->
+          <div class="auto-eq-box">
+            <div class="section-head" style="margin-bottom:0;">
+              <span class="title">AUTO EQ (CONTENT-AWARE)</span>
+              <div class="preset-actions">
+                <span class="slider-val" id="autoEqStatus">OFF</span>
+                <button class="micro-btn" id="autoEqToggleBtn">AUTO EQ: OFF</button>
+              </div>
             </div>
-            <div class="select-row" style="padding-bottom:8px;">
-              <span class="label-txt">Dub Delay Div</span>
-              <select class="minimal-select" id="delayDivSelect">
-                <option value="0.5">1/8</option>
-                <option value="0.75" selected>1/8.</option>
-                <option value="1">1/4</option>
-                <option value="1.5">3/8</option>
-              </select>
+            <div class="slider-block">
+              <div class="slider-header">
+                <span class="label-txt">Carve Intensity</span>
+                <span class="slider-val" id="val-auto-eq-amt">65%</span>
+              </div>
+              <div class="slider-track" data-slider="auto-eq-amt">
+                <div class="slider-rail"><div class="slider-fill"></div><div class="slider-thumb"></div></div>
+              </div>
             </div>
-            <div id="fxSendSliders" class="fx-grid"></div>
+            <div class="slider-val" id="autoEqRolesReadout" style="font-size:8.5px;color:var(--muted);letter-spacing:0.06em;">T01: — · T02: — · T03: — · T04: —</div>
           </div>
 
           <div class="mix-bottom-actions">
-            <button class="micro-btn" id="resetFxBtn" style="padding:9px;">RESET FX</button>
+            <button class="micro-btn" id="resetFxBtn" style="padding:9px;">RESET GLOBAL FX</button>
             <button class="micro-btn" id="saveAllStemsBtn" style="padding:9px;">ALL STEMS WAV</button>
           </div>
         </section>
       </div>
     </main>
+
+    <!-- MODAL FOR PER-TRACK FX (FILTER, DELAY, REVERB) -->
+    <div class="fx-modal-backdrop" id="fxModalBackdrop">
+      <div class="fx-modal-sheet" id="fxModalSheet">
+        <div class="fx-modal-head">
+          <div style="display:flex;align-items:baseline;gap:8px;">
+            <span class="fx-modal-title" id="fxModalTitle">TRACK FX</span>
+            <button class="micro-btn" id="trkFxBypassBtn">FX: ON</button>
+          </div>
+          <button class="micro-btn" id="fxModalCloseBtn">CLOSE</button>
+        </div>
+
+        <div class="synth-divider">FILTER (24DB LADDER)</div>
+        <div class="slider-block">
+          <div class="slider-header"><span class="label-txt">Cutoff</span><span class="slider-val" id="val-tfx-filtCut">20.0 kHz</span></div>
+          <div class="slider-track" data-slider="tfx-filtCut"><div class="slider-rail"><div class="slider-fill"></div><div class="slider-thumb"></div></div></div>
+        </div>
+        <div class="slider-block">
+          <div class="slider-header"><span class="label-txt">Resonance</span><span class="slider-val" id="val-tfx-filtRes">0%</span></div>
+          <div class="slider-track" data-slider="tfx-filtRes"><div class="slider-rail"><div class="slider-fill"></div><div class="slider-thumb"></div></div></div>
+        </div>
+        <div class="slider-block">
+          <div class="slider-header"><span class="label-txt">Filter Drive</span><span class="slider-val" id="val-tfx-filtDrive">0%</span></div>
+          <div class="slider-track" data-slider="tfx-filtDrive"><div class="slider-rail"><div class="slider-fill"></div><div class="slider-thumb"></div></div></div>
+        </div>
+
+        <div class="synth-divider">DELAY (ZEN ANALOG)</div>
+        <div class="select-row" style="padding-bottom:6px;">
+          <span class="label-txt">Time Division</span>
+          <select class="minimal-select" id="tfxDelayDivSelect">
+            <option value="0.25">1/16</option>
+            <option value="0.5">1/8</option>
+            <option value="0.75" selected>1/8.</option>
+            <option value="1">1/4</option>
+            <option value="1.5">3/8</option>
+            <option value="2">1/2</option>
+          </select>
+        </div>
+        <div class="slider-block">
+          <div class="slider-header"><span class="label-txt">Feedback</span><span class="slider-val" id="val-tfx-delayFb">0%</span></div>
+          <div class="slider-track" data-slider="tfx-delayFb"><div class="slider-rail"><div class="slider-fill"></div><div class="slider-thumb"></div></div></div>
+        </div>
+        <div class="slider-block">
+          <div class="slider-header"><span class="label-txt">Tone / Darken</span><span class="slider-val" id="val-tfx-delayTone">FLAT</span></div>
+          <div class="slider-track" data-slider="tfx-delayTone"><div class="slider-rail"><div class="slider-fill"></div><div class="slider-thumb"></div></div></div>
+        </div>
+        <div class="slider-block">
+          <div class="slider-header"><span class="label-txt">Tube Drive</span><span class="slider-val" id="val-tfx-delayDrive">0%</span></div>
+          <div class="slider-track" data-slider="tfx-delayDrive"><div class="slider-rail"><div class="slider-fill"></div><div class="slider-thumb"></div></div></div>
+        </div>
+        <div class="slider-block">
+          <div class="slider-header"><span class="label-txt">Delay Mix</span><span class="slider-val" id="val-tfx-delayMix">0%</span></div>
+          <div class="slider-track" data-slider="tfx-delayMix"><div class="slider-rail"><div class="slider-fill"></div><div class="slider-thumb"></div></div></div>
+        </div>
+
+        <div class="synth-divider">REVERB (BIG SKY SPACE)</div>
+        <div class="slider-block">
+          <div class="slider-header"><span class="label-txt">Reverb Mix</span><span class="slider-val" id="val-tfx-revMix">0%</span></div>
+          <div class="slider-track" data-slider="tfx-revMix"><div class="slider-rail"><div class="slider-fill"></div><div class="slider-thumb"></div></div></div>
+        </div>
+        <div class="slider-block">
+          <div class="slider-header"><span class="label-txt">Decay / Size</span><span class="slider-val" id="val-tfx-revSize">0%</span></div>
+          <div class="slider-track" data-slider="tfx-revSize"><div class="slider-rail"><div class="slider-fill"></div><div class="slider-thumb"></div></div></div>
+        </div>
+        <div class="slider-block">
+          <div class="slider-header"><span class="label-txt">Mod / Shimmer Damp</span><span class="slider-val" id="val-tfx-revMod">0%</span></div>
+          <div class="slider-track" data-slider="tfx-revMod"><div class="slider-rail"><div class="slider-fill"></div><div class="slider-thumb"></div></div></div>
+        </div>
+      </div>
+    </div>
   </div>
 
   <script>
@@ -470,7 +567,7 @@
       "use strict";
 
       /* =========================================================
-         1. SCALES, ENGINES, ARPEGGIATOR, MIXER & FX STATE
+         1. SCALES, ENGINES, ARPEGGIATOR & FX STATE
       ========================================================= */
       const SCALES = [
         { name: "MINOR PENTATONIC", intervals: [0, 3, 5, 7, 10] },
@@ -507,16 +604,13 @@
         { id: "octJump",   label: "Step Oct Jump", val: 0.00,  fmt: v => `${Math.round(v * 100)}%` }
       ];
 
+      // GLOBAL MASTER FX: DJ Filter, Res, Warm, Cassette, Broken
       const FX_PARAMS = [
-        { id: "djFilter",  section: "global", label: "DJ Filter",    val: 0.50, bipolar: true, fmt: v => Math.abs(v - 0.5) < 0.03 ? "FLAT" : v < 0.5 ? `LP ${Math.round(90 * Math.pow(190, v / 0.47))} Hz` : `HP ${Math.round(25 * Math.pow(240, (v - 0.53) / 0.47))} Hz` },
-        { id: "djRes",     section: "global", label: "Filter Res",   val: 0.00, fmt: v => `${(0.7 + v * 7.5).toFixed(1)}` },
-        { id: "tapeDrive", section: "global", label: "Tape Drive",   val: 0.00, fmt: v => `${Math.round(v * 100)}%` },
-        { id: "lofiCrush", section: "global", label: "Lo-Fi Crush",  val: 0.00, fmt: v => `${Math.round(v * 100)}%` },
-        { id: "beatPump",  section: "global", label: "Beat Pump",    val: 0.00, fmt: v => `${Math.round(v * 100)}%` },
-        { id: "delayMix",  section: "send",   label: "Dub Delay",    val: 0.00, fmt: v => `${Math.round(v * 100)}%` },
-        { id: "delayFb",   section: "send",   label: "Delay FB",     val: 0.00, fmt: v => `${Math.round(v * 85)}%` },
-        { id: "reverbMix", section: "send",   label: "Space Reverb", val: 0.00, fmt: v => `${Math.round(v * 100)}%` },
-        { id: "reverbDec", section: "send",   label: "Space Size",   val: 0.00, fmt: v => `${Math.round(v * 100)}%` }
+        { id: "djFilter",  label: "DJ Filter",    val: 0.50, bipolar: true, fmt: v => Math.abs(v - 0.5) < 0.03 ? "FLAT" : v < 0.5 ? `LP ${Math.round(90 * Math.pow(190, v / 0.47))} Hz` : `HP ${Math.round(25 * Math.pow(240, (v - 0.53) / 0.47))} Hz` },
+        { id: "djRes",     label: "Filter Res",   val: 0.00, fmt: v => `${(0.7 + v * 7.5).toFixed(1)}` },
+        { id: "warm",      label: "Warm",         val: 0.00, fmt: v => `${Math.round(v * 100)}%` },
+        { id: "cassette",  label: "Cassette",     val: 0.00, fmt: v => `${Math.round(v * 100)}%` },
+        { id: "broken",    label: "Broken",       val: 0.00, fmt: v => `${Math.round(v * 100)}%` }
       ];
 
       const RATIO_STOPS = [0.25, 0.5, 0.75, 1.0, 1.25, 1.5, 2.0, 2.5, 3.0, 4.0];
@@ -704,9 +798,11 @@
         page: 0, running: false, paused: false,
         liveFeedOn: true, mixEnabled: true,
         seqMode: "turing", engineId: "hybrid",
-        tempo: 118, tmRate: 1, drift: 0.12, gateDensity: 0.62, scaleIndex: 0,
+        tempo: 118, tmRate: 1, drift: 0.12, gateDensity: 0.62,
+        scaleIndex: 0, rootNote: 0,
         currentStep: 0, arpStepCounter: 0, masterStep: 0, masterBarTotal: 0, audibleBar: 1,
-        capLen: "1", delayDiv: 0.75, masterFxActive: false,
+        capLen: "1", masterFxActive: false,
+        autoEqEnabled: false, autoEqIntensity: 0.65, autoEqRoles: ["—", "—", "—", "—"],
         steps: [], arp: { dir: "up", seedDegrees: [], stepSeeds: [] },
         mods: [
           { wave: "SIN", divIndex: 3, target: "cutoff",      amount: 0.0, phase: 0, shVal: 0, lastCycle: -1 },
@@ -717,11 +813,18 @@
         modOffsets: {}
       };
 
+      // 4 Stem Tracks with Per-Track FX (Filter, Delay, Reverb)
       const tracks = Array.from({ length: 4 }, (_, i) => ({
         id: i, name: `T0${i + 1}`, label: "", buffer: null, bars: 0, isFreeLen: false,
-        recBpm: 118, mode: "lock", phaseDrift: 0, gain: 0.85, tilt: 0.50, send: 0.00,
+        recBpm: 118, mode: "lock", phaseDrift: 0, gain: 0.85,
         muted: false, solo: false, activeSource: null, activeGain: null, nodes: null,
-        playStartTime: 0, playOffset: 0, playRate: 1, pausedOffset: 0
+        playStartTime: 0, playOffset: 0, playRate: 1, pausedOffset: 0,
+        fx: {
+          enabled: true,
+          filtCut: 1.0, filtRes: 0.0, filtDrive: 0.0,
+          delayDiv: 0.75, delayFb: 0.0, delayTone: 0.0, delayDrive: 0.0, delayMix: 0.0,
+          revMix: 0.0, revSize: 0.0, revMod: 0.0
+        }
       }));
 
       function initSteps() {
@@ -740,10 +843,10 @@
       initArpSeeds();
 
       /* =========================================================
-         1B. AUTO-SAVE SESSION & INDEXEDDB BUFFER PERSISTENCE
+         1B. AUTO-SAVE SESSION & INDEXEDDB AUDIO PERSISTENCE
       ========================================================= */
-      const SESSION_KEY = "minimal_01_05_session_v2";
-      const IDB_NAME = "minimal_01_05_audio_v1";
+      const SESSION_KEY = "minimal_01_05_session_v3";
+      const IDB_NAME = "minimal_01_05_audio_v2";
       const IDB_STORE = "buffers";
       let saveSessionTimer = null;
 
@@ -821,13 +924,6 @@
           for (let c = 0; c < channels.length; c++) buf.getChannelData(c).set(channels[c]);
           return buf;
         }
-        if (typeof AudioBuffer === "function") {
-          try {
-            const buf = new AudioBuffer({ length: len, numberOfChannels: channels.length, sampleRate });
-            for (let c = 0; c < channels.length; c++) buf.copyToChannel(channels[c], c);
-            return buf;
-          } catch (e) {}
-        }
         return { _pendingChannels: channels, sampleRate, duration: len / sampleRate, length: len, numberOfChannels: channels.length };
       }
 
@@ -854,8 +950,9 @@
             page: state.page, seqMode: state.seqMode, engineId: state.engineId,
             liveFeedOn: state.liveFeedOn, mixEnabled: state.mixEnabled,
             tempo: state.tempo, tmRate: state.tmRate, drift: state.drift,
-            gateDensity: state.gateDensity, scaleIndex: state.scaleIndex,
-            capLen: state.capLen, delayDiv: state.delayDiv,
+            gateDensity: state.gateDensity, scaleIndex: state.scaleIndex, rootNote: state.rootNote,
+            capLen: state.capLen, masterFxActive: state.masterFxActive,
+            autoEqEnabled: state.autoEqEnabled, autoEqIntensity: state.autoEqIntensity,
             steps: state.steps.map(s => ({ pitch: s.pitch, gateVal: s.gateVal })),
             arp: { dir: state.arp.dir, seedDegrees: [...state.arp.seedDegrees], stepSeeds: state.arp.stepSeeds.map(s => ({ ...s })), params: arpParams },
             engineParams, fxParams,
@@ -863,7 +960,7 @@
             tracksMeta: tracks.map(tr => ({
               hasAudio: Boolean(tr.buffer), label: tr.label, bars: tr.bars, isFreeLen: tr.isFreeLen,
               recBpm: tr.recBpm, mode: tr.mode, phaseDrift: tr.phaseDrift, gain: tr.gain,
-              tilt: tr.tilt, send: tr.send, muted: tr.muted, solo: tr.solo
+              muted: tr.muted, solo: tr.solo, fx: { ...tr.fx }
             }))
           }));
         } catch (e) {}
@@ -872,15 +969,6 @@
       function scheduleSessionSave() {
         clearTimeout(saveSessionTimer);
         saveSessionTimer = setTimeout(saveSessionState, 220);
-      }
-
-      function isOldDefaultArp(ap) {
-        return ap &&
-          Math.abs((ap.octaves ?? -1) - 0.333) < 0.002 &&
-          Math.abs((ap.rests ?? -1) - 0.15) < 0.002 &&
-          Math.abs((ap.ties ?? -1) - 0.14) < 0.002 &&
-          Math.abs((ap.prob ?? -1) - 0.92) < 0.002 &&
-          Math.abs((ap.octJump ?? -1) - 0.15) < 0.002;
       }
 
       function restoreSessionState() {
@@ -900,8 +988,11 @@
           if (Number.isFinite(p.drift)) state.drift = Math.max(0, Math.min(1, p.drift));
           if (Number.isFinite(p.gateDensity)) state.gateDensity = Math.max(0, Math.min(1, p.gateDensity));
           if (Number.isFinite(p.scaleIndex) && SCALES[p.scaleIndex]) state.scaleIndex = p.scaleIndex;
+          if (Number.isFinite(p.rootNote)) state.rootNote = Math.max(0, Math.min(11, Math.round(p.rootNote)));
           if (p.capLen) state.capLen = String(p.capLen);
-          if (Number.isFinite(p.delayDiv)) state.delayDiv = p.delayDiv;
+          if (typeof p.masterFxActive === "boolean") state.masterFxActive = p.masterFxActive;
+          if (typeof p.autoEqEnabled === "boolean") state.autoEqEnabled = p.autoEqEnabled;
+          if (Number.isFinite(p.autoEqIntensity)) state.autoEqIntensity = Math.max(0, Math.min(1, p.autoEqIntensity));
 
           if (Array.isArray(p.steps) && p.steps.length === 64) {
             state.steps = p.steps.map(s => ({
@@ -917,7 +1008,7 @@
             if (Array.isArray(p.arp.stepSeeds) && p.arp.stepSeeds.length === 64) {
               state.arp.stepSeeds = p.arp.stepSeeds.map(s => ({ ...s }));
             }
-            if (p.arp.params && !isOldDefaultArp(p.arp.params)) {
+            if (p.arp.params) {
               ARP_PARAMS.forEach(ap => {
                 if (Number.isFinite(p.arp.params[ap.id])) ap.val = Math.max(0, Math.min(1, p.arp.params[ap.id]));
               });
@@ -957,10 +1048,9 @@
               tr.mode = tm.mode === "phase" || tr.isFreeLen ? "phase" : "lock";
               tr.phaseDrift = Number.isFinite(tm.phaseDrift) ? tm.phaseDrift : 0;
               tr.gain = Number.isFinite(tm.gain) ? tm.gain : 0.85;
-              tr.tilt = Number.isFinite(tm.tilt) ? tm.tilt : 0.50;
-              tr.send = Number.isFinite(tm.send) ? tm.send : 0.00;
               tr.muted = Boolean(tm.muted);
               tr.solo = Boolean(tm.solo);
+              if (tm.fx) Object.assign(tr.fx, tm.fx);
             });
           }
         } catch (e) {}
@@ -997,6 +1087,7 @@
           updateTopTransportUI();
           renderMixerFaderBank();
           renderMixerTracks();
+          runAutoEqAnalysis();
           if (ctx) syncAllMixerChannels(ctx.currentTime + 0.015);
         }
       }
@@ -1020,13 +1111,16 @@
         state.liveFeedOn = true;
         state.mixEnabled = true;
         state.masterFxActive = false;
+        state.autoEqEnabled = false;
+        state.autoEqIntensity = 0.65;
+        state.autoEqRoles = ["—", "—", "—", "—"];
         state.tempo = 118;
         state.tmRate = 1;
         state.drift = 0.12;
         state.gateDensity = 0.62;
         state.scaleIndex = 0;
+        state.rootNote = 0;
         state.capLen = "1";
-        state.delayDiv = 0.75;
         state.currentStep = 0;
         state.arpStepCounter = 0;
         state.masterStep = 0;
@@ -1061,8 +1155,12 @@
           stopTrackPlayback(tr);
           tr.buffer = null; tr.bars = 0; tr.isFreeLen = false; tr.label = "";
           tr.recBpm = 118; tr.mode = "lock"; tr.phaseDrift = 0;
-          tr.gain = 0.85; tr.tilt = 0.50; tr.send = 0.00;
-          tr.muted = false; tr.solo = false; tr.pausedOffset = 0;
+          tr.gain = 0.85; tr.muted = false; tr.solo = false; tr.pausedOffset = 0;
+          tr.fx = {
+            enabled: true, filtCut: 1.0, filtRes: 0.0, filtDrive: 0.0,
+            delayDiv: 0.75, delayFb: 0.0, delayTone: 0.0, delayDrive: 0.0, delayMix: 0.0,
+            revMix: 0.0, revSize: 0.0, revMod: 0.0
+          };
         });
 
         granularBuffer = null;
@@ -1076,16 +1174,17 @@
         }
 
         document.getElementById("scaleSelect").value = state.scaleIndex;
+        document.getElementById("rootKeySelect").value = state.rootNote;
         document.getElementById("engineSelect").value = state.engineId;
         document.getElementById("arpDirSelect").value = state.arp.dir;
         document.getElementById("capLenSelect").value = state.capLen;
-        document.getElementById("delayDivSelect").value = String(state.delayDiv);
         document.getElementById("val-tempo").textContent = `${state.tempo} BPM`;
         document.getElementById("val-drift").textContent = `${Math.round(state.drift * 100)}%`;
         document.getElementById("val-gate").textContent = `${Math.round(state.gateDensity * 100)}%`;
 
         updateTmRateButtons();
         updateFxEnableUI();
+        updateAutoEqUI();
         updateTopTransportUI();
         applySeqModeUI();
         buildArpUI();
@@ -1096,10 +1195,6 @@
         renderMixerTracks();
         renderMatrix();
         syncAllSliderVisuals();
-
-        const st = document.getElementById("sessionStatus");
-        st.textContent = "FRESH SESSION";
-        setTimeout(() => { st.textContent = "AUTO-SAVED"; }, 2000);
       }
 
       function getCurrentEngine() { return ENGINES[state.engineId]; }
@@ -1137,13 +1232,14 @@
         const spanNotes = Math.max(intervals.length, Math.floor(intervals.length * 1.4));
         const used = new Set();
         const raw = [];
+        const root = state.rootNote || 0;
         for (let i = 0; i < noteCount; i++) {
           const seed = state.arp.seedDegrees[i % state.arp.seedDegrees.length];
           let idx = Math.min(spanNotes - 1, Math.floor(seed * spanNotes));
           let tries = 0;
           while (used.has(idx) && tries < spanNotes) { idx = (idx + 1) % spanNotes; tries++; }
           used.add(idx);
-          raw.push(36 + octShift * 12 + Math.floor(idx / intervals.length) * 12 + intervals[idx % intervals.length]);
+          raw.push(36 + root + octShift * 12 + Math.floor(idx / intervals.length) * 12 + intervals[idx % intervals.length]);
         }
         return raw;
       }
@@ -1196,7 +1292,7 @@
       }
 
       /* =========================================================
-         2. AUDIO GRAPH + CONTINUOUS ZERO-CLICK ENVELOPES
+         2. AUDIO GRAPH + CONTINUOUS ZERO-CLICK SCHEDULING
       ========================================================= */
       let ctx = null, master = null, fxNodes = null, engAudio = {};
       let lastNoteFreq = 130.81, activeNoteLabel = "—", freqTimeline = [{ time: 0, freq: 130.81 }];
@@ -1212,78 +1308,56 @@
       let masterCapture = { active: false, chunksL: [], chunksR: [], chunksSync: [] };
 
       let workletReadyPromise = Promise.resolve();
-      let lastSentCrushAmt = -1;
-      let pumpWasActive = false;
 
+      // OPTIMIZED AUDIOWORKLET: Batched 2048 samples (reduces IPC message rate by 95% -> zero dropouts)
       const WORKLET_CODE = `
-class LofiCrushProcessor extends AudioWorkletProcessor {
-  constructor() {
-    super();
-    this.amt = 0; this.holdCounter = 0; this.holdL = 0; this.holdR = 0;
-    this.port.onmessage = (e) => {
-      if (typeof e.data.amt === "number") {
-        this.amt = e.data.amt;
-        if (this.amt <= 0.01) this.holdCounter = 0;
-      }
-    };
-  }
-  process(inputs, outputs) {
-    const inp = inputs[0], out = outputs[0];
-    if (!out || out.length === 0) return true;
-    const outL = out[0], outR = out[1] || out[0];
-    const inL = inp && inp[0] ? inp[0] : null, inR = inp && inp[1] ? inp[1] : inL;
-    if (!inL) { outL.fill(0); if (out[1]) outR.fill(0); return true; }
-    const amt = this.amt;
-    if (amt <= 0.01) { outL.set(inL); if (out[1]) outR.set(inR); return true; }
-    const holdSamples = Math.max(1, Math.round(1 + amt * 16));
-    const steps = Math.max(6, Math.round(64 - amt * 54));
-    for (let i = 0; i < outL.length; i++) {
-      if (this.holdCounter <= 0) {
-        this.holdL = Math.round(inL[i] * steps) / steps;
-        this.holdR = Math.round(inR[i] * steps) / steps;
-        this.holdCounter = holdSamples;
-      }
-      this.holdCounter--;
-      outL[i] = this.holdL;
-      if (out[1]) outR[i] = this.holdR;
-    }
-    return true;
-  }
-}
-
 class PcmTapProcessor extends AudioWorkletProcessor {
   constructor() {
     super();
     this.active = false;
-    this.port.onmessage = (e) => { if (typeof e.data.active === "boolean") this.active = e.data.active; };
+    this.bufL = new Float32Array(2048);
+    this.bufR = new Float32Array(2048);
+    this.bufS = new Float32Array(2048);
+    this.pos = 0;
+    this.port.onmessage = (e) => {
+      if (typeof e.data.active === "boolean") {
+        this.active = e.data.active;
+        this.pos = 0;
+      }
+    };
   }
   process(inputs) {
     if (!this.active) return true;
     const inp = inputs[0], syncIn = inputs[1];
     if (!inp || !inp[0]) return true;
     const len = inp[0].length;
-    const l = new Float32Array(inp[0]);
-    const r = inp[1] ? new Float32Array(inp[1]) : new Float32Array(inp[0]);
-    const s = (syncIn && syncIn[0]) ? new Float32Array(syncIn[0]) : new Float32Array(len);
-    this.port.postMessage({ l, r, s }, [l.buffer, r.buffer, s.buffer]);
+    const inL = inp[0], inR = inp[1] || inp[0];
+    const sIn = (syncIn && syncIn[0]) ? syncIn[0] : null;
+
+    for (let i = 0; i < len; i++) {
+      this.bufL[this.pos] = inL[i];
+      this.bufR[this.pos] = inR[i];
+      this.bufS[this.pos] = sIn ? sIn[i] : 0;
+      this.pos++;
+      if (this.pos >= 2048) {
+        const l = new Float32Array(this.bufL);
+        const r = new Float32Array(this.bufR);
+        const s = new Float32Array(this.bufS);
+        this.port.postMessage({ l, r, s }, [l.buffer, r.buffer, s.buffer]);
+        this.pos = 0;
+      }
+    }
     return true;
   }
 }
-
-registerProcessor("lofi-crush-processor", LofiCrushProcessor);
 registerProcessor("pcm-tap-processor", PcmTapProcessor);
 `;
 
-      /* --- PURE MONOTONIC setTargetAtTime ENVELOPE SCHEDULER (ZERO SAMPLE JUMPS) --- */
       const envTrackers = new WeakMap();
-      function getEnvTracker(param) {
-        let tr = envTrackers.get(param);
-        if (!tr) { tr = { lastTime: 0 }; envTrackers.set(param, tr); }
-        return tr;
-      }
       function scheduleParamEnv(param, time, stages) {
         const safeTime = ctx ? Math.max(ctx.currentTime + 0.020, time) : time;
-        const tr = getEnvTracker(param);
+        let tr = envTrackers.get(param);
+        if (!tr) { tr = { lastTime: 0 }; envTrackers.set(param, tr); }
         const tBase = Math.max(safeTime, (tr.lastTime || 0) + 0.001);
         param.cancelScheduledValues(tBase);
 
@@ -1299,7 +1373,8 @@ registerProcessor("pcm-tap-processor", PcmTapProcessor);
       }
       function fadeOutParam(param, time, tau = 0.025, target = 0) {
         const safeTime = ctx ? Math.max(ctx.currentTime + 0.012, time) : time;
-        const tr = getEnvTracker(param);
+        let tr = envTrackers.get(param);
+        if (!tr) { tr = { lastTime: 0 }; envTrackers.set(param, tr); }
         const tBase = Math.max(safeTime, (tr.lastTime || 0) + 0.001);
         param.cancelScheduledValues(tBase);
         param.setTargetAtTime(target, tBase, Math.max(0.0055, tau));
@@ -1317,22 +1392,30 @@ registerProcessor("pcm-tap-processor", PcmTapProcessor);
         return f;
       }
 
-      function makeFoldCurve(cycles = 2.2, samples = 2049) {
+      function makeFoldCurve(cycles = 2.2, samples = 1025) {
         const c = new Float32Array(samples);
         for (let i = 0; i < samples; i++) c[i] = Math.sin(((i * 2) / (samples - 1) - 1) * Math.PI * cycles);
         return c;
       }
-      function makeSoftClipCurve(drive = 1.15, samples = 1025) {
+      function makeSoftClipCurve(drive = 1.15, samples = 513) {
         const c = new Float32Array(samples), norm = Math.tanh(drive);
         for (let i = 0; i < samples; i++) c[i] = Math.tanh((((i * 2) / (samples - 1)) - 1) * drive) / norm;
         return c;
       }
-      function makeUnitySatCurve(samples = 1025) {
+      function makeUnitySatCurve(samples = 513) {
         const c = new Float32Array(samples);
         for (let i = 0; i < samples; i++) c[i] = Math.tanh((i * 2) / (samples - 1) - 1);
         return c;
       }
-      function makeSafetyClipCurve(samples = 4097) {
+      function makeWarmCurve(drive = 1.4, samples = 513) {
+        const c = new Float32Array(samples);
+        for (let i = 0; i < samples; i++) {
+          const x = (i * 2) / (samples - 1) - 1;
+          c[i] = Math.tanh(x * drive + 0.15 * x * x);
+        }
+        return c;
+      }
+      function makeSafetyClipCurve(samples = 1025) {
         const c = new Float32Array(samples);
         for (let i = 0; i < samples; i++) {
           const u = (i * 2) / (samples - 1) - 1, au = Math.abs(u);
@@ -1349,8 +1432,6 @@ registerProcessor("pcm-tap-processor", PcmTapProcessor);
           b0 = 0.997 * b0 + w * 0.025; b1 = 0.985 * b1 + w * 0.028; b2 = 0.950 * b2 + w * 0.036;
           data[i] = Math.max(-1, Math.min(1, b0 + b1 + b2 + w * 0.18));
         }
-        const fade = Math.min(len >> 2, 256);
-        for (let i = 0; i < fade; i++) { const g = i / fade; data[i] *= g; data[len - 1 - i] *= g; }
         return buf;
       }
 
@@ -1369,26 +1450,16 @@ registerProcessor("pcm-tap-processor", PcmTapProcessor);
         const len = Math.floor(ctx.sampleRate * barSec);
         const buf = ctx.createBuffer(1, len, ctx.sampleRate), d = buf.getChannelData(0);
         const scale = SCALES[state.scaleIndex].intervals;
-        const chordMidi = [36 + scale[0], 48 + scale[1 % scale.length], 48 + scale[2 % scale.length], 60 + scale[3 % scale.length]];
+        const root = state.rootNote || 0;
+        const chordMidi = [36 + root + scale[0], 48 + root + scale[1 % scale.length], 48 + root + scale[2 % scale.length], 60 + root + scale[3 % scale.length]];
         const freqs = chordMidi.map(m => 440 * Math.pow(2, (m - 69) / 12));
-        const mode = Math.floor(Math.random() * 3);
 
         for (let i = 0; i < len; i++) {
-          const t = i / ctx.sampleRate, norm = i / len;
+          const t = i / ctx.sampleRate;
           let s = 0;
-          if (mode === 0) {
-            for (let k = 0; k < freqs.length; k++) {
-              const f = freqs[k], lfo = 0.65 + 0.35 * Math.sin(2 * Math.PI * (0.5 + k * 0.37) * t);
-              s += Math.sin(2 * Math.PI * f * t + Math.sin(2 * Math.PI * f * 2 * t) * 0.25) * lfo * 0.28;
-            }
-          } else if (mode === 1) {
-            const slice = Math.floor(norm * 4), localT = (norm * 4 - slice) * (barSec / 4), f = freqs[slice % freqs.length], env = Math.exp(-localT * 5.0);
-            s = Math.sin(2 * Math.PI * f * localT + Math.sin(2 * Math.PI * f * 2.0 * localT) * env * 0.9) * env * 0.72;
-          } else {
-            for (let k = 0; k < freqs.length; k++) {
-              const env = Math.exp(-((norm * 4 + k * 0.25) % 1) * 4.0);
-              s += Math.sin(2 * Math.PI * freqs[k] * t * (1 + 0.002 * Math.sin(t * 7))) * env * 0.32;
-            }
+          for (let k = 0; k < freqs.length; k++) {
+            const f = freqs[k], lfo = 0.65 + 0.35 * Math.sin(2 * Math.PI * (0.5 + k * 0.37) * t);
+            s += Math.sin(2 * Math.PI * f * t + Math.sin(2 * Math.PI * f * 2 * t) * 0.25) * lfo * 0.28;
           }
           const fade = Math.min(1, i / 500, (len - 1 - i) / 500);
           d[i] = Math.tanh(s * 1.15) * fade;
@@ -1398,111 +1469,369 @@ registerProcessor("pcm-tap-processor", PcmTapProcessor);
         saveBufferToIDB("granular", buf);
       }
 
-      function applyTiltToFilters(lp, hp, tilt, time) {
-        if (!lp || !hp || !ctx) return;
-        const t = time ?? (ctx.currentTime + 0.014), tc = 0.025;
-        if (Math.abs(tilt - 0.5) < 0.03) {
-          lp.frequency.setTargetAtTime(18500, t, tc); hp.frequency.setTargetAtTime(22, t, tc);
-        } else if (tilt < 0.5) {
-          lp.frequency.setTargetAtTime(120 * Math.pow(150, tilt / 0.47), t, tc); hp.frequency.setTargetAtTime(22, t, tc);
-        } else {
-          lp.frequency.setTargetAtTime(18500, t, tc); hp.frequency.setTargetAtTime(28 * Math.pow(180, (tilt - 0.53) / 0.47), t, tc);
-        }
-      }
-
-      function createChannelStripNodes(dryBus, fxBus) {
+      /* =========================================================
+         PER-TRACK FX STRIP (MOOG 24DB, ZEN DELAY, BIG SKY REVERB)
+         + AUTO EQ FILTER NODES
+      ========================================================= */
+      function createTrackChannelStrip(trackIdx, mixBus) {
         const gainNode = ctx.createGain(); gainNode.gain.value = 0.85;
-        const lp = ctx.createBiquadFilter(); lp.type = "lowpass"; lp.frequency.value = 18500; lp.Q.value = 0.8;
-        const hp = ctx.createBiquadFilter(); hp.type = "highpass"; hp.frequency.value = 22; hp.Q.value = 0.8;
-        const dryTap = ctx.createGain(); dryTap.gain.value = 1.0;
-        const sendGain = ctx.createGain(); sendGain.gain.value = 0.0;
 
-        gainNode.connect(lp); lp.connect(hp);
-        hp.connect(dryTap); dryTap.connect(dryBus);
-        hp.connect(sendGain); sendGain.connect(fxBus);
-        return { gainNode, lp, hp, sendGain };
-      }
+        // Auto EQ Parametric Stage: Low-Shelf, Mid-Peak, High-Shelf
+        const eqLow = ctx.createBiquadFilter(); eqLow.type = "lowshelf"; eqLow.frequency.value = 140; eqLow.gain.value = 0;
+        const eqMid = ctx.createBiquadFilter(); eqMid.type = "peaking"; eqMid.frequency.value = 850; eqMid.Q.value = 1.0; eqMid.gain.value = 0;
+        const eqHigh = ctx.createBiquadFilter(); eqHigh.type = "highshelf"; eqHigh.frequency.value = 4500; eqHigh.gain.value = 0;
+        const eqHp = ctx.createBiquadFilter(); eqHp.type = "highpass"; eqHp.frequency.value = 20; eqHp.Q.value = 0.7;
 
-      function buildPerformanceFxChain(dryBus, fxSendBus, destOut) {
-        const fxBypassGain = ctx.createGain();
-        fxBypassGain.gain.value = state.masterFxActive ? 0.0 : 1.0;
-        dryBus.connect(fxBypassGain);
-        fxBypassGain.connect(destOut);
+        // MOOG 24dB LADDER FILTER (Cascaded dual biquads with soft saturation drive)
+        const filtDrivePre = ctx.createGain(); filtDrivePre.gain.value = 1.0;
+        const filtSat = ctx.createWaveShaper(); filtSat.curve = makeSoftClipCurve(1.2, 513);
+        const filt1 = ctx.createBiquadFilter(); filt1.type = "lowpass"; filt1.frequency.value = 20000; filt1.Q.value = 0.7;
+        const filt2 = ctx.createBiquadFilter(); filt2.type = "lowpass"; filt2.frequency.value = 20000; filt2.Q.value = 0.7;
 
-        const fxChainDryIn = ctx.createGain(); fxChainDryIn.gain.value = state.masterFxActive ? 1.0 : 0.0;
-        const fxChainSendIn = ctx.createGain(); fxChainSendIn.gain.value = state.masterFxActive ? 1.0 : 0.0;
-        const fxWetOutGain = ctx.createGain(); fxWetOutGain.gain.value = state.masterFxActive ? 1.0 : 0.0;
-        dryBus.connect(fxChainDryIn);
-        fxSendBus.connect(fxChainSendIn);
-
-        const delayIn = ctx.createGain();
-        const delayNode = ctx.createDelay(2.5); delayNode.delayTime.value = (60 / state.tempo) * state.delayDiv;
-        const delayLp = ctx.createBiquadFilter(); delayLp.type = "lowpass"; delayLp.frequency.value = 2600;
-        const delayHp = ctx.createBiquadFilter(); delayHp.type = "highpass"; delayHp.frequency.value = 130;
-        const delaySat = ctx.createWaveShaper(); delaySat.curve = makeUnitySatCurve(1025);
+        // ZEN DELAY (Analog tube saturated delay with filter tone)
+        const delayIn = ctx.createGain(); delayIn.gain.value = 0;
+        const delayNode = ctx.createDelay(3.0); delayNode.delayTime.value = 0.38;
+        const delayTone = ctx.createBiquadFilter(); delayTone.type = "lowpass"; delayTone.frequency.value = 4200;
+        const delayDrivePre = ctx.createGain(); delayDrivePre.gain.value = 1.0;
+        const delaySat = ctx.createWaveShaper(); delaySat.curve = makeSoftClipCurve(1.3, 513);
         const delayFb = ctx.createGain(); delayFb.gain.value = 0.0;
         const delayWet = ctx.createGain(); delayWet.gain.value = 0.0;
 
-        fxChainSendIn.connect(delayIn); delayIn.connect(delayNode);
-        delayNode.connect(delayLp); delayLp.connect(delayHp); delayHp.connect(delaySat);
-        delaySat.connect(delayFb); delayFb.connect(delayNode); delaySat.connect(delayWet);
-
-        const revInGain = ctx.createGain(); revInGain.gain.value = 1.0;
-        const revHp = ctx.createBiquadFilter(); revHp.type = "highpass"; revHp.frequency.value = 210;
-        const revInLp = ctx.createBiquadFilter(); revInLp.type = "lowpass"; revInLp.frequency.value = 2800; revInLp.Q.value = 0.5;
-        const revTimes = [0.0431, 0.0587, 0.0733, 0.0919];
-        const revFbGains = [], revLpNodes = [];
+        // BIG SKY STYLE EXPANSIVE REVERB
+        const revIn = ctx.createGain(); revIn.gain.value = 0;
+        const revHp = ctx.createBiquadFilter(); revHp.type = "highpass"; revHp.frequency.value = 180;
+        const revDamp = ctx.createBiquadFilter(); revDamp.type = "lowpass"; revDamp.frequency.value = 4800;
+        const revDelays = [0.039, 0.057, 0.079, 0.103];
+        const revDelayNodes = [], revFbGains = [];
         const revMerger = ctx.createChannelMerger(2);
-        const revClampPre = ctx.createGain(); revClampPre.gain.value = 0.65;
-        const revClamp = ctx.createWaveShaper(); revClamp.curve = makeUnitySatCurve(1025);
         const revWet = ctx.createGain(); revWet.gain.value = 0.0;
 
-        fxChainSendIn.connect(revInGain); revInGain.connect(revHp); revHp.connect(revInLp);
-        revTimes.forEach((dt, idx) => {
-          const d = ctx.createDelay(0.25); d.delayTime.value = dt;
-          const lp = ctx.createBiquadFilter(); lp.type = "lowpass"; lp.frequency.value = 2900 - idx * 220;
-          const fb = ctx.createGain(); fb.gain.value = 0.22;
-          revInLp.connect(d); d.connect(lp); lp.connect(fb); fb.connect(d);
-          const outG = ctx.createGain(); outG.gain.value = 0.24;
-          lp.connect(outG); outG.connect(revMerger, 0, idx % 2);
-          revFbGains.push(fb); revLpNodes.push(lp);
+        // Routing: source -> gainNode -> eqHp -> eqLow -> eqMid -> eqHigh -> Moog Filter
+        gainNode.connect(eqHp); eqHp.connect(eqLow); eqLow.connect(eqMid); eqMid.connect(eqHigh);
+        eqHigh.connect(filtDrivePre); filtDrivePre.connect(filtSat); filtSat.connect(filt1); filt1.connect(filt2);
+
+        // Zen Delay Routing
+        filt2.connect(delayIn); delayIn.connect(delayNode);
+        delayNode.connect(delayTone); delayTone.connect(delayDrivePre); delayDrivePre.connect(delaySat);
+        delaySat.connect(delayFb); delayFb.connect(delayNode);
+        delaySat.connect(delayWet);
+
+        // Reverb Routing
+        filt2.connect(revIn); revIn.connect(revHp); revHp.connect(revDamp);
+        revDelays.forEach((dt, idx) => {
+          const d = ctx.createDelay(0.35); d.delayTime.value = dt;
+          const fb = ctx.createGain(); fb.gain.value = 0.3;
+          revDamp.connect(d); d.connect(fb); fb.connect(d);
+          d.connect(revMerger, 0, idx % 2);
+          revDelayNodes.push(d); revFbGains.push(fb);
         });
-        revMerger.connect(revClampPre); revClampPre.connect(revClamp); revClamp.connect(revWet);
+        revMerger.connect(revWet);
 
-        const mixSum = ctx.createGain();
-        fxChainDryIn.connect(mixSum); delayWet.connect(mixSum); revWet.connect(mixSum);
+        // Track Out Summing
+        const trackSum = ctx.createGain();
+        filt2.connect(trackSum);
+        delayWet.connect(trackSum);
+        revWet.connect(trackSum);
+        trackSum.connect(mixBus);
 
-        const tapeDry = ctx.createGain(); tapeDry.gain.value = 1.0;
-        const tapePre = ctx.createGain(); tapePre.gain.value = 1.0;
-        const tapeShape = ctx.createWaveShaper(); tapeShape.curve = makeSoftClipCurve(2.4, 1025); tapeShape.oversample = "2x";
-        const tapeWet = ctx.createGain(); tapeWet.gain.value = 0.0;
-        const tapeSum = ctx.createGain();
-        mixSum.connect(tapeDry); tapeDry.connect(tapeSum);
-        mixSum.connect(tapePre); tapePre.connect(tapeShape); tapeShape.connect(tapeWet); tapeWet.connect(tapeSum);
+        return {
+          gainNode, eqHp, eqLow, eqMid, eqHigh,
+          filtDrivePre, filtSat, filt1, filt2,
+          delayIn, delayNode, delayTone, delayDrivePre, delayFb, delayWet,
+          revIn, revHp, revDamp, revDelayNodes, revFbGains, revWet, trackSum
+        };
+      }
 
-        const crushDry = ctx.createGain(); crushDry.gain.value = 1.0;
-        const crushIn = ctx.createGain(); crushIn.gain.value = 1.0;
-        const crushWet = ctx.createGain(); crushWet.gain.value = 0.0;
-        const crushTone = ctx.createBiquadFilter(); crushTone.type = "lowpass"; crushTone.frequency.value = 4800;
-        const crushSum = ctx.createGain();
-        tapeSum.connect(crushDry); crushDry.connect(crushSum);
-        tapeSum.connect(crushIn); crushTone.connect(crushWet); crushWet.connect(crushSum);
+      function applyTrackFx(tr, time) {
+        if (!ctx || !tr.nodes) return;
+        const t = time ?? (ctx.currentTime + 0.012), tc = 0.025;
+        const fx = tr.fx, active = fx.enabled;
 
+        // Moog Filter
+        const cutNorm = active ? fx.filtCut : 1.0;
+        const resNorm = active ? fx.filtRes : 0.0;
+        const driveNorm = active ? fx.filtDrive : 0.0;
+        const cutHz = 40 * Math.pow(500, cutNorm);
+        const qVal = 0.7 + resNorm * 6.5;
+
+        tr.nodes.filt1.frequency.setTargetAtTime(cutHz, t, tc);
+        tr.nodes.filt2.frequency.setTargetAtTime(cutHz, t, tc);
+        tr.nodes.filt1.Q.setTargetAtTime(qVal, t, tc);
+        tr.nodes.filt2.Q.setTargetAtTime(qVal, t, tc);
+        tr.nodes.filtDrivePre.gain.setTargetAtTime(1.0 + driveNorm * 2.2, t, tc);
+
+        // Zen Delay
+        const dMix = active ? fx.delayMix : 0.0;
+        tr.nodes.delayIn.gain.setTargetAtTime(dMix > 0.001 ? 1.0 : 0.0, t, tc);
+        tr.nodes.delayWet.gain.setTargetAtTime(dMix, t, tc);
+        tr.nodes.delayFb.gain.setTargetAtTime(fx.delayFb * 0.88, t, tc);
+        const dSec = (60 / state.tempo) * fx.delayDiv;
+        tr.nodes.delayNode.delayTime.setTargetAtTime(Math.max(0.04, Math.min(2.5, dSec)), t, 0.045);
+        tr.nodes.delayTone.frequency.setTargetAtTime(450 * Math.pow(28, 1 - fx.delayTone * 0.75), t, tc);
+        tr.nodes.delayDrivePre.gain.setTargetAtTime(1.0 + fx.delayDrive * 1.8, t, tc);
+
+        // Big Sky Reverb
+        const rMix = active ? fx.revMix : 0.0;
+        tr.nodes.revIn.gain.setTargetAtTime(rMix > 0.001 ? 1.0 : 0.0, t, tc);
+        tr.nodes.revWet.gain.setTargetAtTime(rMix, t, tc);
+        const fbVal = 0.25 + fx.revSize * 0.62;
+        tr.nodes.revFbGains.forEach(fb => fb.gain.setTargetAtTime(fbVal, t, tc));
+        tr.nodes.revDamp.frequency.setTargetAtTime(1400 + (1 - fx.revMod) * 4500, t, tc);
+      }
+
+      /* =========================================================
+         GLOBAL FX: WARM, CASSETTE, BROKEN + DJ FILTER
+      ========================================================= */
+      function buildGlobalFxChain(dryBus, destOut) {
+        const fxBypassGain = ctx.createGain(); fxBypassGain.gain.value = state.masterFxActive ? 0.0 : 1.0;
+        dryBus.connect(fxBypassGain); fxBypassGain.connect(destOut);
+
+        const fxIn = ctx.createGain(); fxIn.gain.value = state.masterFxActive ? 1.0 : 0.0;
+        dryBus.connect(fxIn);
+
+        // 1. WARMTH (Preamp tone + low shelf body + tube/tape soft clipping)
+        const warmPre = ctx.createGain(); warmPre.gain.value = 1.0;
+        const warmTone = ctx.createBiquadFilter(); warmTone.type = "lowshelf"; warmTone.frequency.value = 110; warmTone.gain.value = 0;
+        const warmShaper = ctx.createWaveShaper(); warmShaper.curve = makeWarmCurve(1.4, 513);
+        const warmWet = ctx.createGain(); warmWet.gain.value = 0.0;
+        const warmDry = ctx.createGain(); warmDry.gain.value = 1.0;
+        const warmSum = ctx.createGain();
+
+        fxIn.connect(warmDry); warmDry.connect(warmSum);
+        fxIn.connect(warmTone); warmTone.connect(warmPre); warmPre.connect(warmShaper); warmShaper.connect(warmWet); warmWet.connect(warmSum);
+
+        // 2. CASSETTE (Dual modulated delay warble / wow + flutter + head rolloff)
+        const cassDry = ctx.createGain(); cassDry.gain.value = 1.0;
+        const cassIn = ctx.createGain(); cassIn.gain.value = 0.0;
+        const cassDelay = ctx.createDelay(0.06); cassDelay.delayTime.value = 0.015;
+        const cassRolloff = ctx.createBiquadFilter(); cassRolloff.type = "lowpass"; cassRolloff.frequency.value = 12000;
+        const cassBump = ctx.createBiquadFilter(); cassBump.type = "peaking"; cassBump.frequency.value = 75; cassBump.gain.value = 1.5;
+        const cassSat = ctx.createWaveShaper(); cassSat.curve = makeSoftClipCurve(1.18, 513);
+        const cassWet = ctx.createGain(); cassWet.gain.value = 0.0;
+        const cassSum = ctx.createGain();
+
+        warmSum.connect(cassDry); cassDry.connect(cassSum);
+        warmSum.connect(cassIn); cassIn.connect(cassDelay);
+        cassDelay.connect(cassBump); cassBump.connect(cassRolloff); cassRolloff.connect(cassSat); cassSat.connect(cassWet); cassWet.connect(cassSum);
+
+        // Dual LFO for Cassette Wow & Flutter
+        const wowOsc = ctx.createOscillator(); wowOsc.frequency.value = 0.52; // slow wow
+        const flutterOsc = ctx.createOscillator(); flutterOsc.frequency.value = 4.2; // fast flutter
+        const wowGain = ctx.createGain(); wowGain.gain.value = 0;
+        const flutterGain = ctx.createGain(); flutterGain.gain.value = 0;
+        wowOsc.connect(wowGain); flutterOsc.connect(flutterGain);
+        wowGain.connect(cassDelay.delayTime); flutterGain.connect(cassDelay.delayTime);
+        wowOsc.start(); flutterOsc.start();
+
+        // 3. BROKEN (Mangled sputtering dropouts, dying battery motor sag)
+        const brokenDry = ctx.createGain(); brokenDry.gain.value = 1.0;
+        const brokenIn = ctx.createGain(); brokenIn.gain.value = 0.0;
+        const brokenGate = ctx.createGain(); brokenGate.gain.value = 1.0;
+        const brokenChoke = ctx.createBiquadFilter(); brokenChoke.type = "lowpass"; brokenChoke.frequency.value = 18000;
+        const brokenWet = ctx.createGain(); brokenWet.gain.value = 0.0;
+        const brokenSum = ctx.createGain();
+
+        cassSum.connect(brokenDry); brokenDry.connect(brokenSum);
+        cassSum.connect(brokenIn); brokenIn.connect(brokenGate); brokenGate.connect(brokenChoke); brokenChoke.connect(brokenWet); brokenWet.connect(brokenSum);
+
+        // 4. DJ FILTER (Master Lowpass / Highpass)
         const djLp = ctx.createBiquadFilter(); djLp.type = "lowpass"; djLp.frequency.value = 18500; djLp.Q.value = 0.7;
         const djHp = ctx.createBiquadFilter(); djHp.type = "highpass"; djHp.frequency.value = 20; djHp.Q.value = 0.7;
-        const pumpGain = ctx.createGain(); pumpGain.gain.value = 1.0;
-        crushSum.connect(djLp); djLp.connect(djHp); djHp.connect(pumpGain);
-        pumpGain.connect(fxWetOutGain); fxWetOutGain.connect(destOut);
+        const fxWetOut = ctx.createGain(); fxWetOut.gain.value = state.masterFxActive ? 1.0 : 0.0;
+
+        brokenSum.connect(djLp); djLp.connect(djHp); djHp.connect(fxWetOut);
+        fxWetOut.connect(destOut);
 
         fxNodes = {
-          fxBypassGain, fxChainDryIn, fxChainSendIn, fxWetOutGain,
-          delayNode, delayFb, delayWet,
-          revInGain, revHp, revInLp, revFbGains, revLpNodes, revWet,
-          tapeDry, tapePre, tapeWet,
-          crushDry, crushIn, crushTone, crushWet,
-          crushWorklet: null,
-          djLp, djHp, pumpGain
+          fxBypassGain, fxIn, fxWetOut,
+          warmDry, warmTone, warmPre, warmWet,
+          cassDry, cassIn, cassWet, cassRolloff, wowGain, flutterGain,
+          brokenDry, brokenIn, brokenWet, brokenGate, brokenChoke,
+          djLp, djHp
         };
+      }
+
+      function applyPerformanceFx(time) {
+        if (!ctx || !fxNodes) return;
+        const t = time ?? (ctx.currentTime + 0.014), tc = 0.025, active = state.masterFxActive;
+
+        fxNodes.fxBypassGain.gain.setTargetAtTime(active ? 0.0 : 1.0, t, 0.018);
+        fxNodes.fxIn.gain.setTargetAtTime(active ? 1.0 : 0.0, t, 0.018);
+        fxNodes.fxWetOut.gain.setTargetAtTime(active ? 1.0 : 0.0, t, 0.018);
+
+        if (!active) return;
+
+        // Warm
+        const warmAmt = getFxParam("warm");
+        fxNodes.warmDry.gain.setTargetAtTime(1.0 - warmAmt * 0.7, t, tc);
+        fxNodes.warmWet.gain.setTargetAtTime(warmAmt * 0.9, t, tc);
+        fxNodes.warmTone.gain.setTargetAtTime(warmAmt * 3.8, t, tc);
+        fxNodes.warmPre.gain.setTargetAtTime(1.0 + warmAmt * 1.5, t, tc);
+
+        // Cassette
+        const cassAmt = getFxParam("cassette");
+        fxNodes.cassDry.gain.setTargetAtTime(1.0 - cassAmt * 0.8, t, tc);
+        fxNodes.cassIn.gain.setTargetAtTime(cassAmt > 0.001 ? 1.0 : 0.0, t, tc);
+        fxNodes.cassWet.gain.setTargetAtTime(cassAmt * 0.95, t, tc);
+        fxNodes.cassRolloff.frequency.setTargetAtTime(14000 - cassAmt * 8500, t, tc);
+        fxNodes.wowGain.gain.setTargetAtTime(cassAmt * 0.0035, t, tc);
+        fxNodes.flutterGain.gain.setTargetAtTime(cassAmt * 0.0012, t, tc);
+
+        // Broken
+        const brkAmt = getFxParam("broken");
+        fxNodes.brokenDry.gain.setTargetAtTime(1.0 - brkAmt * 0.85, t, tc);
+        fxNodes.brokenIn.gain.setTargetAtTime(brkAmt > 0.001 ? 1.0 : 0.0, t, tc);
+        fxNodes.brokenWet.gain.setTargetAtTime(brkAmt * 0.95, t, tc);
+
+        // DJ Filter
+        const dj = getFxParam("djFilter"), q = 0.7 + getFxParam("djRes") * 7.5;
+        if (Math.abs(dj - 0.5) < 0.03) {
+          fxNodes.djLp.frequency.setTargetAtTime(18500, t, tc); fxNodes.djHp.frequency.setTargetAtTime(20, t, tc);
+          fxNodes.djLp.Q.setTargetAtTime(0.7, t, tc); fxNodes.djHp.Q.setTargetAtTime(0.7, t, tc);
+        } else if (dj < 0.5) {
+          fxNodes.djLp.frequency.setTargetAtTime(90 * Math.pow(190, dj / 0.47), t, tc); fxNodes.djLp.Q.setTargetAtTime(q, t, tc);
+          fxNodes.djHp.frequency.setTargetAtTime(20, t, tc); fxNodes.djHp.Q.setTargetAtTime(0.7, t, tc);
+        } else {
+          fxNodes.djLp.frequency.setTargetAtTime(18500, t, tc); fxNodes.djLp.Q.setTargetAtTime(0.7, t, tc);
+          fxNodes.djHp.frequency.setTargetAtTime(25 * Math.pow(240, (dj - 0.53) / 0.47), t, tc); fxNodes.djHp.Q.setTargetAtTime(q, t, tc);
+        }
+      }
+
+      function setMasterFxActive(active) {
+        state.masterFxActive = Boolean(active);
+        updateFxEnableUI();
+        applyPerformanceFx();
+        scheduleSessionSave();
+      }
+
+      function updateFxEnableUI() {
+        const btn = document.getElementById("fxEnableBtn");
+        const modeReadout = document.getElementById("fxModeReadout");
+        const fxSection = document.getElementById("fxSection");
+        if (btn) {
+          btn.textContent = state.masterFxActive ? "FX: ON" : "FX: OFF";
+          btn.classList.toggle("active", state.masterFxActive);
+        }
+        if (modeReadout) modeReadout.textContent = state.masterFxActive ? "ACTIVE" : "BYPASSED";
+        if (fxSection) fxSection.classList.toggle("bypassed", !state.masterFxActive);
+      }
+
+      /* =========================================================
+         CONTENT-AWARE AUTO EQ (OPTION B)
+      ========================================================= */
+      function runAutoEqAnalysis() {
+        const loadedTracks = tracks.filter(t => t.buffer);
+        if (loadedTracks.length === 0) {
+          state.autoEqRoles = ["—", "—", "—", "—"];
+          updateAutoEqUI();
+          return;
+        }
+
+        const scores = [];
+        tracks.forEach((tr, i) => {
+          if (!tr.buffer) { scores.push({ idx: i, sub: 0, mid: 0, high: 0, loaded: false }); return; }
+          const ch0 = tr.buffer._pendingChannels ? tr.buffer._pendingChannels[0] : tr.buffer.getChannelData(0);
+          const len = ch0.length;
+          const step = Math.max(1, Math.floor(len / 4000));
+          let subE = 0, midE = 0, highE = 0, prev = 0;
+          for (let s = 0; s < len; s += step) {
+            const val = ch0[s];
+            const diff = Math.abs(val - prev); // high freq proxy
+            const absV = Math.abs(val);
+            if (diff > 0.08) highE += diff;
+            else if (absV > 0.1) subE += absV;
+            else midE += absV;
+            prev = val;
+          }
+          scores.push({ idx: i, sub: subE, mid: midE, high: highE, loaded: true });
+        });
+
+        // Determine roles: Anchor (Sub), Body (Low-Mid), Lead (High-Mid), Air (Top)
+        const sorted = [...scores].filter(s => s.loaded);
+        sorted.sort((a, b) => (b.sub - a.sub));
+        const anchorIdx = sorted[0]?.idx;
+
+        sorted.sort((a, b) => (b.high - a.high));
+        const airIdx = sorted.find(s => s.idx !== anchorIdx)?.idx;
+
+        sorted.sort((a, b) => (b.mid - a.mid));
+        const bodyIdx = sorted.find(s => s.idx !== anchorIdx && s.idx !== airIdx)?.idx;
+        const leadIdx = [0, 1, 2, 3].find(idx => idx !== anchorIdx && idx !== airIdx && idx !== bodyIdx);
+
+        state.autoEqRoles = ["—", "—", "—", "—"];
+        if (anchorIdx !== undefined) state.autoEqRoles[anchorIdx] = "SUB";
+        if (bodyIdx !== undefined) state.autoEqRoles[bodyIdx] = "BODY";
+        if (leadIdx !== undefined) state.autoEqRoles[leadIdx] = "LEAD";
+        if (airIdx !== undefined) state.autoEqRoles[airIdx] = "AIR";
+
+        applyAutoEqCurves();
+        updateAutoEqUI();
+      }
+
+      function applyAutoEqCurves() {
+        if (!ctx) return;
+        const t = ctx.currentTime + 0.015, tc = 0.035;
+        const amt = state.autoEqEnabled ? state.autoEqIntensity : 0.0;
+
+        tracks.forEach((tr, i) => {
+          if (!tr.nodes) return;
+          const role = state.autoEqRoles[i];
+          if (!tr.buffer || amt < 0.01 || role === "—") {
+            tr.nodes.eqHp.frequency.setTargetAtTime(20, t, tc);
+            tr.nodes.eqLow.gain.setTargetAtTime(0, t, tc);
+            tr.nodes.eqMid.gain.setTargetAtTime(0, t, tc);
+            tr.nodes.eqHigh.gain.setTargetAtTime(0, t, tc);
+            return;
+          }
+
+          if (role === "SUB") {
+            tr.nodes.eqHp.frequency.setTargetAtTime(24, t, tc);
+            tr.nodes.eqLow.frequency.setTargetAtTime(80, t, tc);
+            tr.nodes.eqLow.gain.setTargetAtTime(amt * 2.5, t, tc);
+            tr.nodes.eqMid.frequency.setTargetAtTime(320, t, tc);
+            tr.nodes.eqMid.gain.setTargetAtTime(-amt * 3.5, t, tc); // scoop to make room for body
+            tr.nodes.eqHigh.frequency.setTargetAtTime(5000, t, tc);
+            tr.nodes.eqHigh.gain.setTargetAtTime(-amt * 2.0, t, tc);
+          } else if (role === "BODY") {
+            tr.nodes.eqHp.frequency.setTargetAtTime(75, t, tc); // clear sub for anchor
+            tr.nodes.eqLow.frequency.setTargetAtTime(220, t, tc);
+            tr.nodes.eqLow.gain.setTargetAtTime(amt * 2.0, t, tc);
+            tr.nodes.eqMid.frequency.setTargetAtTime(1400, t, tc);
+            tr.nodes.eqMid.gain.setTargetAtTime(-amt * 3.0, t, tc);
+            tr.nodes.eqHigh.frequency.setTargetAtTime(6000, t, tc);
+            tr.nodes.eqHigh.gain.setTargetAtTime(0, t, tc);
+          } else if (role === "LEAD") {
+            tr.nodes.eqHp.frequency.setTargetAtTime(160, t, tc);
+            tr.nodes.eqLow.frequency.setTargetAtTime(250, t, tc);
+            tr.nodes.eqLow.gain.setTargetAtTime(-amt * 2.5, t, tc);
+            tr.nodes.eqMid.frequency.setTargetAtTime(2200, t, tc);
+            tr.nodes.eqMid.gain.setTargetAtTime(amt * 2.8, t, tc); // presence lift
+            tr.nodes.eqHigh.frequency.setTargetAtTime(7500, t, tc);
+            tr.nodes.eqHigh.gain.setTargetAtTime(0, t, tc);
+          } else if (role === "AIR") {
+            tr.nodes.eqHp.frequency.setTargetAtTime(280, t, tc);
+            tr.nodes.eqLow.frequency.setTargetAtTime(450, t, tc);
+            tr.nodes.eqLow.gain.setTargetAtTime(-amt * 3.2, t, tc);
+            tr.nodes.eqMid.frequency.setTargetAtTime(900, t, tc);
+            tr.nodes.eqMid.gain.setTargetAtTime(-amt * 2.0, t, tc);
+            tr.nodes.eqHigh.frequency.setTargetAtTime(8500, t, tc);
+            tr.nodes.eqHigh.gain.setTargetAtTime(amt * 3.4, t, tc); // airy sheen
+          }
+        });
+      }
+
+      function updateAutoEqUI() {
+        const toggleBtn = document.getElementById("autoEqToggleBtn");
+        const statusEl = document.getElementById("autoEqStatus");
+        const readout = document.getElementById("autoEqRolesReadout");
+        if (toggleBtn) {
+          toggleBtn.textContent = state.autoEqEnabled ? "AUTO EQ: ON" : "AUTO EQ: OFF";
+          toggleBtn.classList.toggle("active", state.autoEqEnabled);
+        }
+        if (statusEl) statusEl.textContent = state.autoEqEnabled ? "ACTIVE" : "OFF";
+        if (readout) {
+          readout.textContent = `T01: ${state.autoEqRoles[0]} · T02: ${state.autoEqRoles[1]} · T03: ${state.autoEqRoles[2]} · T04: ${state.autoEqRoles[3]}`;
+        }
       }
 
       function attachFallbackPcmTaps(stemSrc, mSrc) {
@@ -1539,11 +1868,6 @@ registerProcessor("pcm-tap-processor", PcmTapProcessor);
           await ctx.audioWorklet.addModule(url);
           URL.revokeObjectURL(url);
 
-          const crushWorklet = new AudioWorkletNode(ctx, "lofi-crush-processor", { numberOfInputs: 1, numberOfOutputs: 1, outputChannelCount: [2] });
-          fxNodes.crushIn.connect(crushWorklet); crushWorklet.connect(fxNodes.crushTone);
-          fxNodes.crushWorklet = crushWorklet;
-          lastSentCrushAmt = -1;
-
           const stemTap = new AudioWorkletNode(ctx, "pcm-tap-processor", { numberOfInputs: 2, numberOfOutputs: 1, outputChannelCount: [1] });
           const stemSilent = ctx.createGain(); stemSilent.gain.value = 0;
           stemSrc.connect(stemTap, 0, 0); stemSyncGate.connect(stemTap, 0, 1);
@@ -1567,83 +1891,6 @@ registerProcessor("pcm-tap-processor", PcmTapProcessor);
           applyPerformanceFx();
         } catch (err) {
           attachFallbackPcmTaps(stemSrc, mSrc);
-        }
-      }
-
-      function setMasterFxActive(active) {
-        const next = Boolean(active);
-        if (state.masterFxActive !== next) {
-          state.masterFxActive = next;
-          updateFxEnableUI();
-          applyPerformanceFx();
-        }
-      }
-
-      function updateFxEnableUI() {
-        const btn = document.getElementById("fxEnableBtn");
-        const modeReadout = document.getElementById("fxModeReadout");
-        const fxSection = document.getElementById("fxSection");
-        if (btn) {
-          btn.textContent = state.masterFxActive ? "FX: ON" : "FX: OFF";
-          btn.classList.toggle("active", state.masterFxActive);
-        }
-        if (modeReadout) modeReadout.textContent = state.masterFxActive ? "ACTIVE" : "BYPASSED";
-        if (fxSection) fxSection.classList.toggle("bypassed", !state.masterFxActive);
-      }
-
-      function applyPerformanceFx(time) {
-        if (!ctx || !fxNodes) return;
-        const t = time ?? (ctx.currentTime + 0.014), tc = 0.025, active = state.masterFxActive;
-
-        fxNodes.fxBypassGain.gain.setTargetAtTime(active ? 0.0 : 1.0, t, 0.018);
-        fxNodes.fxChainDryIn.gain.setTargetAtTime(active ? 1.0 : 0.0, t, 0.018);
-        fxNodes.fxChainSendIn.gain.setTargetAtTime(active ? 1.0 : 0.0, t, 0.018);
-        fxNodes.fxWetOutGain.gain.setTargetAtTime(active ? 1.0 : 0.0, t, 0.018);
-
-        if (!active) {
-          if (fxNodes.crushWorklet && lastSentCrushAmt !== 0) {
-            lastSentCrushAmt = 0;
-            fxNodes.crushWorklet.port.postMessage({ amt: 0 });
-          }
-          if (pumpWasActive) {
-            pumpWasActive = false;
-            fxNodes.pumpGain.gain.setTargetAtTime(1.0, t, 0.025);
-          }
-          return;
-        }
-
-        const dTime = Math.max(0.04, Math.min(2.2, (60 / state.tempo) * state.delayDiv));
-        fxNodes.delayNode.delayTime.setTargetAtTime(dTime, t, 0.045);
-        fxNodes.delayWet.gain.setTargetAtTime(getFxParam("delayMix"), t, tc);
-        fxNodes.delayFb.gain.setTargetAtTime(getFxParam("delayFb") * 0.84, t, tc);
-
-        fxNodes.revWet.gain.setTargetAtTime(getFxParam("reverbMix"), t, tc);
-        const rDec = 0.22 + getFxParam("reverbDec") * 0.54;
-        fxNodes.revFbGains.forEach(fb => fb.gain.setTargetAtTime(rDec, t, tc));
-
-        const drive = getFxParam("tapeDrive");
-        fxNodes.tapeDry.gain.setTargetAtTime(1 - drive * 0.7, t, tc);
-        fxNodes.tapeWet.gain.setTargetAtTime(drive * 0.85, t, tc);
-        fxNodes.tapePre.gain.setTargetAtTime(1 + drive * 1.4, t, tc);
-
-        const crush = getFxParam("lofiCrush");
-        fxNodes.crushDry.gain.setTargetAtTime(1 - crush * 0.85, t, tc);
-        fxNodes.crushWet.gain.setTargetAtTime(crush * 0.90, t, tc);
-        if (fxNodes.crushWorklet && Math.abs(crush - lastSentCrushAmt) > 0.002) {
-          lastSentCrushAmt = crush;
-          fxNodes.crushWorklet.port.postMessage({ amt: crush });
-        }
-
-        const dj = getFxParam("djFilter"), q = 0.7 + getFxParam("djRes") * 7.5;
-        if (Math.abs(dj - 0.5) < 0.03) {
-          fxNodes.djLp.frequency.setTargetAtTime(18500, t, tc); fxNodes.djHp.frequency.setTargetAtTime(20, t, tc);
-          fxNodes.djLp.Q.setTargetAtTime(0.7, t, tc); fxNodes.djHp.Q.setTargetAtTime(0.7, t, tc);
-        } else if (dj < 0.5) {
-          fxNodes.djLp.frequency.setTargetAtTime(90 * Math.pow(190, dj / 0.47), t, tc); fxNodes.djLp.Q.setTargetAtTime(q, t, tc);
-          fxNodes.djHp.frequency.setTargetAtTime(20, t, tc); fxNodes.djHp.Q.setTargetAtTime(0.7, t, tc);
-        } else {
-          fxNodes.djLp.frequency.setTargetAtTime(18500, t, tc); fxNodes.djLp.Q.setTargetAtTime(0.7, t, tc);
-          fxNodes.djHp.frequency.setTargetAtTime(25 * Math.pow(240, (dj - 0.53) / 0.47), t, tc); fxNodes.djHp.Q.setTargetAtTime(q, t, tc);
         }
       }
 
@@ -1671,51 +1918,38 @@ registerProcessor("pcm-tap-processor", PcmTapProcessor);
 
         const engineBus = ctx.createGain(); engineBus.gain.value = 0.56;
         const subClean = ctx.createBiquadFilter(); subClean.type = "highpass"; subClean.frequency.value = 42; subClean.Q.value = 0.7;
-        const lowControl = ctx.createBiquadFilter(); lowControl.type = "lowshelf"; lowControl.frequency.value = 110; lowControl.gain.value = -1.2;
-        const airSmooth = ctx.createBiquadFilter(); airSmooth.type = "highshelf"; airSmooth.frequency.value = 9200; airSmooth.gain.value = -2.8;
         const toneBus = ctx.createGain();
 
-        const spaceHp = ctx.createBiquadFilter(); spaceHp.type = "highpass"; spaceHp.frequency.value = 340;
-        const spaceLp = ctx.createBiquadFilter(); spaceLp.type = "lowpass"; spaceLp.frequency.value = 3000;
-        const delayL = ctx.createDelay(0.05); delayL.delayTime.value = 0.013;
-        const delayR = ctx.createDelay(0.05); delayR.delayTime.value = 0.022;
-        const spaceMerger = ctx.createChannelMerger(2);
-        const spaceLevel = ctx.createGain(); spaceLevel.gain.value = 0.10;
-        toneBus.connect(spaceHp); spaceHp.connect(spaceLp);
-        spaceLp.connect(delayL); spaceLp.connect(delayR);
-        delayL.connect(spaceMerger, 0, 0); delayR.connect(spaceMerger, 0, 1); spaceMerger.connect(spaceLevel);
-
         const engineCeilingPre = ctx.createGain(); engineCeilingPre.gain.value = 0.5;
-        const engineCeiling = ctx.createWaveShaper(); engineCeiling.curve = makeSafetyClipCurve(2049); engineCeiling.oversample = "2x";
+        const engineCeiling = ctx.createWaveShaper(); engineCeiling.curve = makeSafetyClipCurve(1025); engineCeiling.oversample = "2x";
         const engineOut = ctx.createGain(); engineOut.gain.value = 2.0;
 
         const liveOutputGate = ctx.createGain();
         liveOutputGate.gain.value = state.liveFeedOn ? 1.0 : 0.0;
 
-        const mixDryBus = ctx.createGain();
-        const mixFxSendBus = ctx.createGain();
+        const mixSumBus = ctx.createGain();
 
-        tracks.forEach(tr => {
-          tr.nodes = createChannelStripNodes(mixDryBus, mixFxSendBus);
+        tracks.forEach((tr, i) => {
+          tr.nodes = createTrackChannelStrip(i, mixSumBus);
           if (tr.buffer) tr.buffer = materializePendingBuffer(tr.buffer);
+          applyTrackFx(tr);
         });
         if (granularBuffer) granularBuffer = materializePendingBuffer(granularBuffer);
 
         const fxOutBus = ctx.createGain();
-        buildPerformanceFxChain(mixDryBus, mixFxSendBus, fxOutBus);
+        buildGlobalFxChain(mixSumBus, fxOutBus);
 
         const safetyPre = ctx.createGain(); safetyPre.gain.value = 0.5;
-        const safetyClipper = ctx.createWaveShaper(); safetyClipper.curve = makeSafetyClipCurve(2049); safetyClipper.oversample = "2x";
+        const safetyClipper = ctx.createWaveShaper(); safetyClipper.curve = makeSafetyClipCurve(1025); safetyClipper.oversample = "2x";
         const safetyPost = ctx.createGain(); safetyPost.gain.value = 2.0;
         const masterGain = ctx.createGain(); masterGain.gain.value = 0.88;
         const analyser = ctx.createAnalyser(); analyser.fftSize = 512;
         const audioDest = ctx.createMediaStreamDestination();
 
-        engineBus.connect(subClean); subClean.connect(lowControl); lowControl.connect(airSmooth); airSmooth.connect(toneBus);
-        toneBus.connect(engineCeilingPre); spaceLevel.connect(engineCeilingPre);
-        engineCeilingPre.connect(engineCeiling); engineCeiling.connect(engineOut);
+        engineBus.connect(subClean); subClean.connect(toneBus);
+        toneBus.connect(engineCeilingPre); engineCeilingPre.connect(engineCeiling); engineCeiling.connect(engineOut);
         engineOut.connect(liveOutputGate);
-        liveOutputGate.connect(mixDryBus);
+        liveOutputGate.connect(mixSumBus);
 
         fxOutBus.connect(safetyPre); safetyPre.connect(safetyClipper); safetyClipper.connect(safetyPost);
         safetyPost.connect(masterGain); masterGain.connect(analyser); masterGain.connect(ctx.destination);
@@ -1727,7 +1961,7 @@ registerProcessor("pcm-tap-processor", PcmTapProcessor);
         const masterTapBus = ctx.createGain(); safetyPost.connect(masterTapBus);
 
         master = {
-          engineBus, liveOutputGate, mixDryBus, mixFxSendBus,
+          engineBus, liveOutputGate, mixSumBus,
           masterGain, analyser, audioDest, noiseBuf: makeNoiseBuffer(2.0), destConnected: false
         };
 
@@ -1743,18 +1977,14 @@ registerProcessor("pcm-tap-processor", PcmTapProcessor);
 
       function ensureEngineBuilt(id) {
         if (!ctx || !master || engAudio[id]) return;
-        const outGain = ctx.createGain();
-        outGain.gain.value = 1.0;
+        const outGain = ctx.createGain(); outGain.gain.value = 1.0;
         if (id === "hybrid") buildHybridEngine(outGain);
         else if (id === "buchla") buildBuchlaEngine(outGain);
         else if (id === "rings") buildRingsEngine(outGain);
         else if (id === "analog") buildAnalogEngine(outGain);
         else if (id === "granular") buildGranularEngine(outGain);
         else if (id === "wtdrums") buildWtDrumsEngine(outGain);
-        if (engAudio[id]) {
-          engAudio[id].outGain = outGain;
-          engAudio[id].connected = false;
-        }
+        if (engAudio[id]) { engAudio[id].outGain = outGain; engAudio[id].connected = false; }
       }
 
       function activateEngineRouting(newId) {
@@ -1778,15 +2008,12 @@ registerProcessor("pcm-tap-processor", PcmTapProcessor);
 
         ensureEngineBuilt(newId);
         const cur = engAudio[newId];
-        if (cur?.outGain && !cur.connected) {
-          cur.outGain.connect(master.engineBus);
-          cur.connected = true;
-        }
+        if (cur?.outGain && !cur.connected) { cur.outGain.connect(master.engineBus); cur.connected = true; }
         activeConnectedEngine = newId;
         return token;
       }
 
-      /* --- ENGINE 0: HYBRID FM --- */
+      /* --- SYNTH ENGINES 0–5 (HYBRID, BUCHLA, RINGS, ANALOG, GRANULAR, WT DRUMS) --- */
       function buildHybridEngine(dest) {
         const carrier = ctx.createOscillator(); carrier.type = "sine"; carrier.frequency.value = lastNoteFreq;
         const subOsc = ctx.createOscillator(); subOsc.type = "sine"; subOsc.frequency.value = lastNoteFreq * 0.5;
@@ -1815,7 +2042,7 @@ registerProcessor("pcm-tap-processor", PcmTapProcessor);
 
         const preFold = ctx.createGain(); dryGain.connect(preFold); ringWet.connect(preFold);
         const foldDrive = ctx.createGain(); foldDrive.gain.value = 0.25;
-        const foldShaper = ctx.createWaveShaper(); foldShaper.curve = makeFoldCurve(2.2, 1025); foldShaper.oversample = "2x";
+        const foldShaper = ctx.createWaveShaper(); foldShaper.curve = makeFoldCurve(2.2, 513); foldShaper.oversample = "2x";
         const foldComp = ctx.createGain(); foldComp.gain.value = 0.72;
         const dcBlock = ctx.createBiquadFilter(); dcBlock.type = "highpass"; dcBlock.frequency.value = 34; dcBlock.Q.value = 0.7;
         preFold.connect(foldDrive); foldDrive.connect(foldShaper); foldShaper.connect(foldComp); foldComp.connect(dcBlock);
@@ -1836,7 +2063,7 @@ registerProcessor("pcm-tap-processor", PcmTapProcessor);
 
         const resComp = ctx.createGain(); resComp.gain.value = 0.85;
         const voicePre = ctx.createGain(); voicePre.gain.value = 0.5;
-        const voiceClip = ctx.createWaveShaper(); voiceClip.curve = makeSafetyClipCurve(2049); voiceClip.oversample = "2x";
+        const voiceClip = ctx.createWaveShaper(); voiceClip.curve = makeSafetyClipCurve(1025); voiceClip.oversample = "2x";
         const voicePost = ctx.createGain(); voicePost.gain.value = 2.0;
         const vca = ctx.createGain(); vca.gain.value = 0;
 
@@ -1851,7 +2078,6 @@ registerProcessor("pcm-tap-processor", PcmTapProcessor);
         };
       }
 
-      /* --- ENGINE 1: BUCHLA 259 --- */
       function buildBuchlaEngine(dest) {
         const principal = ctx.createOscillator(); principal.type = "sine"; principal.frequency.value = lastNoteFreq;
         const modOsc = ctx.createOscillator(); modOsc.type = "sine"; modOsc.frequency.value = lastNoteFreq;
@@ -1871,7 +2097,7 @@ registerProcessor("pcm-tap-processor", PcmTapProcessor);
         const preFold = ctx.createGain(); preFold.gain.value = 0.35; principal.connect(preFold);
         const foldSum = ctx.createGain(); preFold.connect(foldSum); symGain.connect(foldSum);
 
-        const folder = ctx.createWaveShaper(); folder.curve = makeFoldCurve(2.6, 1025); folder.oversample = "2x";
+        const folder = ctx.createWaveShaper(); folder.curve = makeFoldCurve(2.6, 513); folder.oversample = "2x";
         const dcBlock = ctx.createBiquadFilter(); dcBlock.type = "highpass"; dcBlock.frequency.value = 38; dcBlock.Q.value = 0.7;
         const foldOut = ctx.createGain(); foldOut.gain.value = 0.64;
         foldSum.connect(folder); folder.connect(dcBlock); dcBlock.connect(foldOut);
@@ -1889,7 +2115,7 @@ registerProcessor("pcm-tap-processor", PcmTapProcessor);
         amBase.connect(lpgFilter); subGain.connect(lpgFilter);
         const lpgComp = ctx.createGain(); lpgComp.gain.value = 0.86;
         const voicePre = ctx.createGain(); voicePre.gain.value = 0.5;
-        const voiceClip = ctx.createWaveShaper(); voiceClip.curve = makeSafetyClipCurve(2049); voiceClip.oversample = "2x";
+        const voiceClip = ctx.createWaveShaper(); voiceClip.curve = makeSafetyClipCurve(1025); voiceClip.oversample = "2x";
         const voicePost = ctx.createGain(); voicePost.gain.value = 2.0;
         const vca = ctx.createGain(); vca.gain.value = 0;
 
@@ -1903,7 +2129,6 @@ registerProcessor("pcm-tap-processor", PcmTapProcessor);
         };
       }
 
-      /* --- ENGINE 2: RINGS PM --- */
       function buildRingsEngine(dest) {
         const woodBody = ctx.createBiquadFilter(); woodBody.type = "peaking"; woodBody.frequency.value = 185; woodBody.Q.value = 1.1; woodBody.gain.value = 2.5;
         const bodyFilter = ctx.createBiquadFilter(); bodyFilter.type = "lowpass"; bodyFilter.frequency.value = 5500; bodyFilter.Q.value = 0.7;
@@ -1958,20 +2183,6 @@ registerProcessor("pcm-tap-processor", PcmTapProcessor);
           ring[wPos] = nextS; prevDel = del; wPos = (wPos + 1) % ringLen; out[i] = nextS;
         }
 
-        if (symp > 0.03) {
-          const P2 = Math.max(4, P / (1 + 0.0035 + symp * 0.008)), ring2Len = Math.ceil(P2) + 4;
-          const ring2 = new Float32Array(ring2Len);
-          for (let i = 0; i < ring2Len; i++) ring2[i] = ring[i % ringLen] * 0.8;
-          const fb2 = Math.pow(0.002, P2 / (sr * (decaySec * 0.9))), sympAmp = symp * 0.48;
-          let w2 = 0, prev2 = 0;
-          for (let i = 0; i < totalSamples; i++) {
-            const rPos = (w2 - P2 + ring2Len * 2) % ring2Len, i0 = Math.floor(rPos) % ring2Len, i1 = (i0 + 1) % ring2Len;
-            const del = ring2[i0] + (ring2[i1] - ring2[i0]) * (rPos - Math.floor(rPos));
-            const nextS = (del * (1 - dampMix) + prev2 * dampMix) * fb2;
-            ring2[w2] = nextS; prev2 = del; w2 = (w2 + 1) % ring2Len; out[i] += nextS * sympAmp;
-          }
-        }
-
         const fadeIn = Math.min(totalSamples >> 2, Math.floor(sr * 0.006)), fadeOut = Math.min(totalSamples >> 1, Math.floor(sr * 0.032));
         for (let i = 0; i < fadeIn; i++) out[i] *= i / fadeIn;
         for (let i = 0; i < fadeOut; i++) out[totalSamples - 1 - i] *= i / fadeOut;
@@ -1986,7 +2197,7 @@ registerProcessor("pcm-tap-processor", PcmTapProcessor);
         const tSafe = Math.max(ctx.currentTime + 0.022, time);
         scheduleParamEnv(a.vca.gain, tSafe, [{ t: tSafe, target: 1.0, tau: 0.006 }]);
 
-        while (ringsVoices.length >= 6) {
+        while (ringsVoices.length >= 5) {
           const old = ringsVoices.shift();
           try { fadeOutParam(old.env.gain, tSafe, 0.012, 0); old.stopNodes(tSafe + 0.095); } catch (e) {}
         }
@@ -1999,7 +2210,7 @@ registerProcessor("pcm-tap-processor", PcmTapProcessor);
         const atk = Math.max(0.006, 0.005 + Math.pow(getEffectiveParam("attack"), 2) * 0.42);
         const rel = 0.09 + Math.pow(getEffectiveParam("decay"), 1.8) * 1.9;
         const holdDur = Math.max(atk + 0.004, gateDur * 0.65);
-        const totalDur = Math.min(2.8, Math.max(holdDur + 0.18, holdDur + rel * 1.25));
+        const totalDur = Math.min(2.5, Math.max(holdDur + 0.18, holdDur + rel * 1.25));
         const endTime = tSafe + totalDur;
 
         const voiceEnv = ctx.createGain();
@@ -2020,40 +2231,6 @@ registerProcessor("pcm-tap-processor", PcmTapProcessor);
           strSrc.start(tSafe); strSrc.stop(endTime + 0.02); activeSources.push(strSrc);
         }
 
-        if (stringMix < 0.98) {
-          const fifth = [0.5, 1.0, 1.5, 2.0, 3.0], harm = [1.0, 2.0, 3.0, 4.0, 5.0], bell = [1.0, 1.58, 2.41, 3.18, 4.32];
-          const modalMaster = ctx.createGain(); modalMaster.gain.value = (1 - stringMix * 0.72) * (0.62 + subBody * 0.20);
-          modalMaster.connect(voiceEnv);
-          const baseDecay = 0.18 + Math.pow(damping, 1.4) * 2.1;
-
-          for (let k = 0; k < 5; k++) {
-            const ratio = structure < 0.5 ? fifth[k] + (harm[k] - fifth[k]) * (structure * 2) : harm[k] + (bell[k] - harm[k]) * ((structure - 0.5) * 2);
-            const fMode = freq * ratio * Math.sqrt(1 + k * k * inharm * 0.055);
-            if (fMode > 13000) continue;
-            const amp = (0.30 / (1 + k * 0.48)) * (0.22 + 0.78 * Math.abs(Math.sin((k + 1) * Math.PI * (0.10 + position * 0.80)))) * Math.pow(0.28 + bright * 0.72, k * 0.72) * (k === 0 ? 1.0 : (0.65 + mallet * 0.55));
-            const modeTau = baseDecay / (1 + k * (1.25 - bright * 0.78));
-            const osc = ctx.createOscillator(); osc.type = "sine"; osc.frequency.setValueAtTime(fMode, tSafe);
-            const mGain = ctx.createGain();
-            mGain.gain.setValueAtTime(0, tSafe);
-            mGain.gain.setTargetAtTime(amp, tSafe, Math.max(0.0055, atk * 0.35));
-            mGain.gain.setTargetAtTime(0, tSafe + Math.max(0.012, atk), Math.max(0.025, modeTau * 0.35));
-            osc.connect(mGain); mGain.connect(modalMaster); osc.start(tSafe); osc.stop(endTime + 0.02); activeSources.push(osc);
-          }
-        }
-
-        if (mallet > 0.05 || noiseTail > 0.04) {
-          const excDur = Math.min(totalDur * 0.7, 0.018 + (1 - mallet) * 0.025 + noiseTail * 0.24 + atk * 0.35);
-          const excSrc = ctx.createBufferSource(); excSrc.buffer = master.noiseBuf;
-          const excFilt = ctx.createBiquadFilter(); excFilt.type = "bandpass";
-          excFilt.frequency.setValueAtTime(Math.min(7500, freq * (1.5 + bright * 3.5 + mallet * 2.0)), tSafe); excFilt.Q.value = 1.6;
-          const excGain = ctx.createGain();
-          excGain.gain.setValueAtTime(0, tSafe);
-          excGain.gain.setTargetAtTime(mallet * 0.22 + noiseTail * 0.32, tSafe, Math.max(0.005, atk * 0.35));
-          excGain.gain.setTargetAtTime(0, tSafe + Math.max(0.010, atk * 0.5), Math.max(0.008, excDur * 0.32));
-          excSrc.connect(excFilt); excFilt.connect(excGain); excGain.connect(voiceEnv);
-          excSrc.start(tSafe, Math.random() * 0.6, excDur + 0.05); excSrc.stop(tSafe + excDur + 0.05); activeSources.push(excSrc);
-        }
-
         const voice = {
           env: voiceEnv,
           stopNodes: (tStop) => {
@@ -2069,7 +2246,6 @@ registerProcessor("pcm-tap-processor", PcmTapProcessor);
         }, Math.max(100, (endTime - ctx.currentTime) * 1000 + 100));
       }
 
-      /* --- ENGINE 3: ANALOG 3X --- */
       function buildAnalogEngine(dest) {
         const osc1Tri = ctx.createOscillator(); osc1Tri.type = "triangle"; osc1Tri.frequency.value = lastNoteFreq;
         const osc1Saw = ctx.createOscillator(); osc1Saw.type = "sawtooth"; osc1Saw.frequency.value = lastNoteFreq;
@@ -2090,7 +2266,7 @@ registerProcessor("pcm-tap-processor", PcmTapProcessor);
         const gNoise = ctx.createGain(); gNoise.gain.value = 0.008; noiseSrc.connect(gNoise);
 
         const driveGain = ctx.createGain(); driveGain.gain.value = 0.9;
-        const driveShape = ctx.createWaveShaper(); driveShape.curve = makeSoftClipCurve(1.15, 1025); driveShape.oversample = "2x";
+        const driveShape = ctx.createWaveShaper(); driveShape.curve = makeSoftClipCurve(1.15, 513); driveShape.oversample = "2x";
         g1Master.connect(driveGain); g2Master.connect(driveGain); g3Master.connect(driveGain); gNoise.connect(driveGain);
         driveGain.connect(driveShape);
 
@@ -2114,19 +2290,17 @@ registerProcessor("pcm-tap-processor", PcmTapProcessor);
         };
       }
 
-      /* --- ENGINE 4: GRANULAR --- */
       function buildGranularEngine(dest) {
         const grainBus = ctx.createGain(); grainBus.gain.value = 1.85;
-        const grainSat = ctx.createWaveShaper(); grainSat.curve = makeSoftClipCurve(1.25, 1025); grainSat.oversample = "2x";
+        const grainSat = ctx.createWaveShaper(); grainSat.curve = makeSoftClipCurve(1.25, 513); grainSat.oversample = "2x";
         const filter = ctx.createBiquadFilter(); filter.type = "lowpass"; filter.frequency.value = 6000;
         const vca = ctx.createGain(); vca.gain.value = 0;
         grainBus.connect(grainSat); grainSat.connect(filter); filter.connect(vca); vca.connect(dest);
         engAudio.granular = { grainBus, grainSat, filter, vca };
       }
 
-      /* --- ENGINE 5: 06 WT DRUMS (8 PHASE-LOCKED KEYFRAMES + NON-LINEAR JUMP MODES) --- */
       function buildWtPeriodicWaves() {
-        const H = 48;
+        const H = 32;
         const defs = [
           (r, im) => { im[1] = 1.0; },
           (r, im) => { im[1] = 1.0; im[2] = 0.34; im[3] = 0.14; },
@@ -2139,8 +2313,8 @@ registerProcessor("pcm-tap-processor", PcmTapProcessor);
               im[k] = env * (k % 2 === 0 ? 1 : 0.7); r[k] = env * 0.4;
             }
           },
-          (r, im) => { im[1] = 0.36; im[3] = 0.48; im[4] = 0.56; im[7] = 0.50; im[11] = 0.42; im[14] = 0.32; im[19] = 0.24; im[23] = 0.16; },
-          (r, im) => { for (let k = 1; k < 34; k++) { if (k === 1 || k % 3 === 0 || k % 4 === 0) im[k] = (1 / Math.pow(k, 0.82)) * (k % 2 === 0 ? -0.8 : 1.0); } },
+          (r, im) => { im[1] = 0.36; im[3] = 0.48; im[4] = 0.56; im[7] = 0.50; im[11] = 0.42; im[14] = 0.32; },
+          (r, im) => { for (let k = 1; k < 24; k++) { if (k === 1 || k % 3 === 0) im[k] = (1 / Math.pow(k, 0.82)) * (k % 2 === 0 ? -0.8 : 1.0); } },
           (r, im) => {
             im[1] = 0.45;
             for (let k = 2; k < H; k++) {
@@ -2176,6 +2350,9 @@ registerProcessor("pcm-tap-processor", PcmTapProcessor);
         for (let k = 0; k < 8; k++) {
           const osc = ctx.createOscillator();
           osc.setPeriodicWave(waves[k]);
+Here is the exact continuation of the code starting immediately from
+buildWtDrumsEngine:
+
           osc.frequency.value = 0;
           pitchSrc.connect(osc.frequency);
           pitchEnvSrc.connect(osc.frequency);
@@ -2191,7 +2368,7 @@ registerProcessor("pcm-tap-processor", PcmTapProcessor);
 
         const dryWt = ctx.createGain(); dryWt.gain.value = 0.85;
         const foldDrive = ctx.createGain(); foldDrive.gain.value = 0.2;
-        const foldShaper = ctx.createWaveShaper(); foldShaper.curve = makeFoldCurve(2.1, 1025); foldShaper.oversample = "2x";
+        const foldShaper = ctx.createWaveShaper(); foldShaper.curve = makeFoldCurve(2.1, 513); foldShaper.oversample = "2x";
         const foldWet = ctx.createGain(); foldWet.gain.value = 0.15;
         wtSum.connect(dryWt);
         wtSum.connect(foldDrive); foldDrive.connect(foldShaper); foldShaper.connect(foldWet);
@@ -2215,7 +2392,7 @@ registerProcessor("pcm-tap-processor", PcmTapProcessor);
         resComp.connect(voiceSum); noiseVca.connect(voiceSum);
 
         const voicePre = ctx.createGain(); voicePre.gain.value = 0.5;
-        const voiceClip = ctx.createWaveShaper(); voiceClip.curve = makeSafetyClipCurve(2049); voiceClip.oversample = "2x";
+        const voiceClip = ctx.createWaveShaper(); voiceClip.curve = makeSafetyClipCurve(1025); voiceClip.oversample = "2x";
         const voicePost = ctx.createGain(); voicePost.gain.value = 2.0;
         const vca = ctx.createGain(); vca.gain.value = 0;
 
@@ -2245,7 +2422,6 @@ registerProcessor("pcm-tap-processor", PcmTapProcessor);
         let tau = 0.008;
 
         if (curve < 0.34) {
-          // SMOOTH -> TIGHT S-curve interpolation
           const scaled = pos * 7;
           const idx0 = Math.min(7, Math.floor(scaled));
           const idx1 = Math.min(7, idx0 + 1);
@@ -2259,12 +2435,10 @@ registerProcessor("pcm-tap-processor", PcmTapProcessor);
           if (idx0 === idx1) weights[idx0] = 1.0;
           else { weights[idx0] = 1.0 - frac; weights[idx1] = frac; }
         } else if (curve < 0.56) {
-          // STEP: discrete linear frame snap
           const idx = Math.min(7, Math.floor(pos * 7.999));
           weights[idx] = 1.0;
           tau = 0.0055;
         } else {
-          // JUMP A / B / C: non-linear permuted frame jumps
           const mapIdx = curve < 0.72 ? 0 : curve < 0.86 ? 1 : 2;
           const stepIdx = Math.min(7, Math.floor(pos * 7.999));
           const frame = WT_JUMP_MAPS[mapIdx][stepIdx];
@@ -2599,9 +2773,9 @@ registerProcessor("pcm-tap-processor", PcmTapProcessor);
           if (!tr.nodes) return;
           const audible = state.mixEnabled && tr.buffer && !tr.muted && (!soloOn || tr.solo);
           tr.nodes.gainNode.gain.setTargetAtTime(audible ? tr.gain : 0, t, 0.015);
-          tr.nodes.sendGain.gain.setTargetAtTime(tr.send, t, 0.015);
-          applyTiltToFilters(tr.nodes.lp, tr.nodes.hp, tr.tilt, t);
+          applyTrackFx(tr, t);
         });
+        applyAutoEqCurves();
       }
 
       function stopTrackPlayback(tr, time) {
@@ -2713,7 +2887,12 @@ registerProcessor("pcm-tap-processor", PcmTapProcessor);
         stopTrackPlayback(tr);
         tr.buffer = null; tr.bars = 0; tr.isFreeLen = false; tr.label = ""; tr.muted = false; tr.solo = false; tr.pausedOffset = 0;
         deleteBufferFromIDB(`track-${idx}`);
-        syncAllMixerChannels(); updateTopTransportUI(); renderMixerFaderBank(); renderMixerTracks(); scheduleSessionSave();
+        syncAllMixerChannels();
+        runAutoEqAnalysis();
+        updateTopTransportUI();
+        renderMixerFaderBank();
+        renderMixerTracks();
+        scheduleSessionSave();
       }
 
       function updateTopTransportUI() {
@@ -2747,7 +2926,8 @@ registerProcessor("pcm-tap-processor", PcmTapProcessor);
       function quantizePitch(norm) {
         const intervals = SCALES[state.scaleIndex].intervals, totalNotes = Math.floor(intervals.length * 2.5);
         const idx = Math.min(totalNotes - 1, Math.floor(norm * totalNotes));
-        const midi = 36 + Math.floor(idx / intervals.length) * 12 + intervals[idx % intervals.length];
+        const root = state.rootNote || 0;
+        const midi = 36 + root + Math.floor(idx / intervals.length) * 12 + intervals[idx % intervals.length];
         return { freq: 440 * Math.pow(2, (midi - 69) / 12), label: `${NOTE_NAMES[midi % 12]}${Math.floor(midi / 12) - 1}` };
       }
 
@@ -2818,7 +2998,7 @@ registerProcessor("pcm-tap-processor", PcmTapProcessor);
         }
       }
 
-function scheduleTuringStep(stepIndex, time, stepDur) {
+      function scheduleTuringStep(stepIndex, time, stepDur) {
         const step = state.steps[stepIndex];
         let mutated = false;
         if (state.drift > 0.001 && Math.random() < state.drift) {
@@ -3027,9 +3207,9 @@ function scheduleTuringStep(stepIndex, time, stepDur) {
       }
 
       /* =========================================================
-         5. MODULATION ENGINE, BEAT PUMP & LIVE METERS
+         5. ANIMATION LOOP, THROTTLED LFOs & BROKEN FX
       ========================================================= */
-      let lastFrameTime = performance.now(), lastGateMatrixDraw = 0;
+      let lastFrameTime = performance.now(), lastGateMatrixDraw = 0, lastLfoDispatch = 0;
       let lastMixPosStr = "", lastCapQuickStr = "", lastCapQuickClass = "";
 
       function fmtTime(sec) {
@@ -3156,27 +3336,31 @@ function scheduleTuringStep(stepIndex, time, stepDur) {
           }
         });
 
-        const hasActiveSynthMod = state.mods.some(m =>
-          m.target !== "none" && m.target !== "gateDensity" && !m.target.startsWith("arp:") && Math.abs(m.amount) > 0.005
-        );
-        if (ctx && ctx.state === "running" && state.running) {
-          if (hasActiveSynthMod) {
-            applySynthParams(ctx.currentTime + 0.016);
-          } else if (state.engineId === "wtdrums" && Math.abs(wtEnvState.offset) > 0.005 && (ctx.currentTime - wtEnvState.trigTime) < wtEnvState.dur * 3.5) {
-            applyWtDrumsMorph(ctx.currentTime + 0.016);
+        // CPU Optimization: Throttle parameter scheduling to ~35 Hz to prevent audio thread queue clogs
+        if (now - lastLfoDispatch > 28) {
+          lastLfoDispatch = now;
+          const hasActiveSynthMod = state.mods.some(m =>
+            m.target !== "none" && m.target !== "gateDensity" && !m.target.startsWith("arp:") && Math.abs(m.amount) > 0.005
+          );
+          if (ctx && ctx.state === "running" && state.running) {
+            if (hasActiveSynthMod) {
+              applySynthParams(ctx.currentTime + 0.025);
+            } else if (state.engineId === "wtdrums" && Math.abs(wtEnvState.offset) > 0.005 && (ctx.currentTime - wtEnvState.trigTime) < wtEnvState.dur * 3.5) {
+              applyWtDrumsMorph(ctx.currentTime + 0.025);
+            }
           }
-        }
 
-        if (ctx && fxNodes && ctx.state === "running") {
-          const pumpAmt = state.masterFxActive ? getFxParam("beatPump") : 0;
-          if (pumpAmt > 0.01 && state.running) {
-            pumpWasActive = true;
-            const beatPhase = ((ctx.currentTime * state.tempo) / 60) % 1;
-            const curve = Math.pow(beatPhase, 0.55);
-            fxNodes.pumpGain.gain.setTargetAtTime((1 - pumpAmt * 0.86) + pumpAmt * 0.86 * curve, ctx.currentTime + 0.012, 0.012);
-          } else if (pumpWasActive) {
-            pumpWasActive = false;
-            fxNodes.pumpGain.gain.setTargetAtTime(1.0, ctx.currentTime + 0.012, 0.025);
+          // Broken FX: Randomized motor stutter & amplitude dropouts
+          if (state.masterFxActive && fxNodes && ctx && ctx.state === "running") {
+            const brk = getFxParam("broken");
+            if (brk > 0.01 && Math.random() < brk * 0.22) {
+              const t = ctx.currentTime;
+              const dropDur = 0.02 + Math.random() * 0.07 * brk;
+              fxNodes.brokenGate.gain.setValueAtTime(0.04, t);
+              fxNodes.brokenGate.gain.setValueAtTime(1.0, t + dropDur);
+              fxNodes.brokenChoke.frequency.setValueAtTime(400, t);
+              fxNodes.brokenChoke.frequency.setTargetAtTime(18000, t + dropDur, 0.025);
+            }
           }
         }
 
@@ -3218,7 +3402,7 @@ function scheduleTuringStep(stepIndex, time, stepDur) {
       }
 
       /* =========================================================
-         6. GRANULAR WAVEFORM & RECORDER CANVAS RENDERING
+         6. GRANULAR & RECORDER CANVAS RENDERING
       ========================================================= */
       function drawGranularCanvas(now) {
         const canvas = document.getElementById("granularWave");
@@ -3268,8 +3452,9 @@ function scheduleTuringStep(stepIndex, time, stepDur) {
         g.fillStyle = "#111111"; g.font = '12px ui-monospace, "SF Mono", Menlo, monospace';
         const seqTag = state.seqMode === "arp" ? "ARP" : "TRG", engName = getCurrentEngine().short;
         const rateStr = state.tmRate === 1 ? "" : ` ${state.tmRate === 0.5 ? "1/2X" : "2X"}`;
+        const rootStr = NOTE_NAMES[state.rootNote || 0];
         const loadedCount = tracks.filter(t => t.buffer).length, mixStr = loadedCount > 0 ? ` · MIX:${loadedCount}` : "";
-        g.fillText(`${seqTag} · ${engName}${rateStr} · ${state.tempo} BPM · ${activeNoteLabel}${mixStr}`, 14, 24);
+        g.fillText(`${seqTag} [${rootStr}] · ${engName}${rateStr} · ${state.tempo} BPM · ${activeNoteLabel}${mixStr}`, 14, 24);
 
         if (recPhase === "armed") g.fillText("◌ ARMED · B01", w - 118, 24);
         else if (recPhase === "recording" || recPhase === "finishing") {
@@ -3286,7 +3471,7 @@ function scheduleTuringStep(stepIndex, time, stepDur) {
       }
 
       /* =========================================================
-         7. PCM EXTRACTOR, WAV ENCODER, BAR-1 CAPTURE & FINAL JAM REC
+         7. PCM EXTRACTOR, WAV ENCODER, BAR-1 CAPTURE & FINAL REC
       ========================================================= */
       function extractPcmBuffer(capObj, barsCount, bpm) {
         if (!ctx || capObj.chunksL.length === 0) return null;
@@ -3382,7 +3567,8 @@ function scheduleTuringStep(stepIndex, time, stepDur) {
       function beginTrackCaptureAt(audioTime) {
         stemCapState = "recording"; stemCapBpm = state.tempo; stemCapBarsRecorded = 0; stemCapUiBar = 1;
         stemCapStartAudioTime = audioTime;
-        stemCapLabel = `${state.seqMode === "arp" ? "ARP" : "TRG"} · ${getCurrentEngine().short}`;
+        const rName = NOTE_NAMES[state.rootNote || 0];
+        stemCapLabel = `${state.seqMode === "arp" ? "ARP" : "TRG"} [${rName}] · ${getCurrentEngine().short}`;
         stemCapture.chunksL = []; stemCapture.chunksR = []; stemCapture.chunksSync = [];
         stemCapture.active = true; stemTapControl.setActive(true);
         stemSyncGate.offset.setValueAtTime(1.0, audioTime);
@@ -3418,6 +3604,7 @@ function scheduleTuringStep(stepIndex, time, stepDur) {
             goToPage(4);
 
             syncAllMixerChannels();
+            runAutoEqAnalysis();
             updateTopTransportUI();
             renderMixerFaderBank();
             scheduleSessionSave();
@@ -3527,6 +3714,7 @@ function scheduleTuringStep(stepIndex, time, stepDur) {
         tr.phaseDrift = 0; tr.muted = false; tr.pausedOffset = 0;
         saveBufferToIDB(`track-${trackIdx}`, tr.buffer);
         syncAllMixerChannels();
+        runAutoEqAnalysis();
         updateTopTransportUI();
         renderMixerFaderBank();
         renderMixerTracks();
@@ -3679,7 +3867,8 @@ function scheduleTuringStep(stepIndex, time, stepDur) {
 
       function beginMasterRecordingAt(audioTime) {
         recPhase = "recording"; recSessionBpm = state.tempo; recMasterBarsRecorded = 0; recUiBar = 1;
-        recLabelSnap = `${state.seqMode === "arp" ? "ARP" : "TRG"} · ${getCurrentEngine().short}`;
+        const rName = NOTE_NAMES[state.rootNote || 0];
+        recLabelSnap = `${state.seqMode === "arp" ? "ARP" : "TRG"} [${rName}] · ${getCurrentEngine().short}`;
         lastRecordedMaster = null;
 
         masterCapture.chunksL = []; masterCapture.chunksR = []; masterCapture.chunksSync = [];
@@ -3781,7 +3970,7 @@ function scheduleTuringStep(stepIndex, time, stepDur) {
       /* =========================================================
          8. PRESETS (5 SLOTS)
       ========================================================= */
-      const PRESET_KEY = "minimal_01_04_presets_v2";
+      const PRESET_KEY = "minimal_01_05_presets_v3";
       function loadAllPresets() {
         try {
           const raw = localStorage.getItem(PRESET_KEY);
@@ -3798,11 +3987,12 @@ function scheduleTuringStep(stepIndex, time, stepDur) {
         const arpParams = {}; ARP_PARAMS.forEach(p => { arpParams[p.id] = p.val; });
         const fxParams = {}; FX_PARAMS.forEach(f => { fxParams[f.id] = f.val; });
         const now = new Date(), seqTag = state.seqMode === "arp" ? "ARP" : "TRG";
+        const rootStr = NOTE_NAMES[state.rootNote || 0];
         presets[slot] = {
-          meta: `${seqTag} · ${getCurrentEngine().short} · ${state.tempo} BPM · ${String(now.getHours()).padStart(2, "0")}:${String(now.getMinutes()).padStart(2, "0")}`,
+          meta: `${seqTag} [${rootStr}] · ${getCurrentEngine().short} · ${state.tempo} BPM · ${String(now.getHours()).padStart(2, "0")}:${String(now.getMinutes()).padStart(2, "0")}`,
           seqMode: state.seqMode, engineId: state.engineId, tempo: state.tempo, tmRate: state.tmRate,
-          drift: state.drift, gateDensity: state.gateDensity, scaleIndex: state.scaleIndex,
-          capLen: state.capLen, delayDiv: state.delayDiv,
+          drift: state.drift, gateDensity: state.gateDensity, scaleIndex: state.scaleIndex, rootNote: state.rootNote,
+          capLen: state.capLen,
           steps: state.steps.map(s => ({ pitch: s.pitch, gateVal: s.gateVal })),
           arp: { dir: state.arp.dir, seedDegrees: [...state.arp.seedDegrees], stepSeeds: state.arp.stepSeeds.map(s => ({ ...s })), params: arpParams },
           engineParams, fxParams,
@@ -3821,8 +4011,8 @@ function scheduleTuringStep(stepIndex, time, stepDur) {
         state.tempo = p.tempo ?? 118; state.tmRate = p.tmRate ?? 1;
         state.drift = p.drift ?? 0.12; state.gateDensity = p.gateDensity ?? 0.62;
         state.scaleIndex = p.scaleIndex ?? 0;
+        state.rootNote = p.rootNote ?? 0;
         if (p.capLen) state.capLen = p.capLen;
-        if (p.delayDiv) state.delayDiv = p.delayDiv;
         if (Array.isArray(p.steps) && p.steps.length === 64) state.steps = p.steps.map(s => ({ pitch: s.pitch, gateVal: s.gateVal }));
         if (p.arp) {
           state.arp.dir = p.arp.dir || "up";
@@ -3845,10 +4035,10 @@ function scheduleTuringStep(stepIndex, time, stepDur) {
         }
 
         document.getElementById("scaleSelect").value = state.scaleIndex;
+        document.getElementById("rootKeySelect").value = state.rootNote;
         document.getElementById("engineSelect").value = state.engineId;
         document.getElementById("arpDirSelect").value = state.arp.dir;
         document.getElementById("capLenSelect").value = state.capLen;
-        document.getElementById("delayDivSelect").value = String(state.delayDiv);
         document.getElementById("val-tempo").textContent = `${state.tempo} BPM`;
         document.getElementById("val-drift").textContent = `${Math.round(state.drift * 100)}%`;
         document.getElementById("val-gate").textContent = `${Math.round(state.gateDensity * 100)}%`;
@@ -3882,7 +4072,7 @@ function scheduleTuringStep(stepIndex, time, stepDur) {
       }
 
       /* =========================================================
-         9. UI RENDERING (CACHED MATRIX, VERTICAL FADERS, PAGES 1–5)
+         9. UI RENDERING & PER-TRACK FX MODAL
       ========================================================= */
       let matrixCells = [], matrixBars = [], lastPlayheadIdx = -1;
 
@@ -3991,10 +4181,24 @@ function scheduleTuringStep(stepIndex, time, stepDur) {
       }
 
       function buildScaleSelect() {
-        const sel = document.getElementById("scaleSelect");
+        const sel = document.getElementById("scaleSelect"); sel.innerHTML = "";
         SCALES.forEach((sc, i) => { const opt = document.createElement("option"); opt.value = i; opt.textContent = sc.name; sel.appendChild(opt); });
         sel.value = state.scaleIndex;
-        sel.addEventListener("change", () => { state.scaleIndex = Number(sel.value); if (state.seqMode === "arp") renderMatrix(); scheduleSessionSave(); });
+        sel.addEventListener("change", () => {
+          state.scaleIndex = Number(sel.value);
+          renderMatrix();
+          scheduleSessionSave();
+        });
+      }
+
+      function buildRootKeySelect() {
+        const sel = document.getElementById("rootKeySelect");
+        sel.value = state.rootNote || 0;
+        sel.addEventListener("change", () => {
+          state.rootNote = Number(sel.value);
+          renderMatrix();
+          scheduleSessionSave();
+        });
       }
 
       function buildArpDirSelect() {
@@ -4125,11 +4329,10 @@ function scheduleTuringStep(stepIndex, time, stepDur) {
         });
       }
 
-      /* --- PAGE 5: 4 VERTICAL PERFORMANCE FADERS + TRACK CAPTURE CARDS --- */
-      function formatTilt(v) {
-        if (Math.abs(v - 0.5) < 0.03) return "FLAT";
-        return v < 0.5 ? `LP ${Math.round((0.5 - v) * 200)}%` : `HP ${Math.round((v - 0.5) * 200)}%`;
-      }
+      /* =========================================================
+         PAGE 5: VERTICAL FADERS, TRACK CARDS & PER-TRACK FX MODAL
+      ========================================================= */
+      let activeTrackFxIdx = 0;
 
       function formatTrackMeta(tr) {
         if (!tr.buffer) return "EMPTY";
@@ -4202,16 +4405,9 @@ function scheduleTuringStep(stepIndex, time, stepDur) {
                   <button class="mode-btn ${tr.mode === "lock" && !tr.isFreeLen ? "active" : ""}" data-trk-mode="${i}:lock" ${tr.isFreeLen ? "disabled" : ""}>LOCK</button>
                   <button class="mode-btn ${showPhase ? "active" : ""}" data-trk-mode="${i}:phase">${tr.isFreeLen ? "FREE" : "PHASE"}</button>
                 </div>
-                <span class="track-meta">${tr.label || "STEM"}</span>
-              </div>
-              <div class="track-sliders-2">
-                <div class="slider-block">
-                  <div class="slider-header"><span class="label-txt">Tilt</span><span class="slider-val" id="val-trk-tilt-${i}">${formatTilt(tr.tilt)}</span></div>
-                  <div class="slider-track" data-slider="trk-tilt-${i}" data-bipolar="1"><div class="slider-rail"><div class="slider-center-mark"></div><div class="slider-fill"></div><div class="slider-thumb"></div></div></div>
-                </div>
-                <div class="slider-block">
-                  <div class="slider-header"><span class="label-txt">Send</span><span class="slider-val" id="val-trk-send-${i}">${Math.round(tr.send * 100)}%</span></div>
-                  <div class="slider-track" data-slider="trk-send-${i}"><div class="slider-rail"><div class="slider-fill"></div><div class="slider-thumb"></div></div></div>
+                <div style="display:flex;align-items:center;gap:6px;">
+                  <button class="micro-btn ${tr.fx.enabled ? "active" : ""}" data-trk-open-fx="${i}">FX</button>
+                  <span class="track-meta">${tr.label || "STEM"}</span>
                 </div>
               </div>
               <div class="slider-block ${showPhase ? "" : "hidden"}">
@@ -4252,6 +4448,9 @@ function scheduleTuringStep(stepIndex, time, stepDur) {
         list.querySelectorAll("[data-trk-mode]").forEach(b => b.addEventListener("click", () => {
           const [idx, mode] = b.dataset.trkMode.split(":"); setTrackMode(Number(idx), mode);
         }));
+        list.querySelectorAll("[data-trk-open-fx]").forEach(b => b.addEventListener("click", () => {
+          openTrackFxModal(Number(b.dataset.trkOpenFx));
+        }));
         list.querySelectorAll("[data-trk-zero]").forEach(b => b.addEventListener("click", () => {
           const i = Number(b.dataset.trkZero); tracks[i].phaseDrift = 0;
           const lbl = document.getElementById(`val-trk-drift-${i}`); if (lbl) lbl.textContent = "0.0%";
@@ -4262,28 +4461,93 @@ function scheduleTuringStep(stepIndex, time, stepDur) {
         syncAllSliderVisuals();
       }
 
+      function openTrackFxModal(idx) {
+        activeTrackFxIdx = idx;
+        const tr = tracks[idx];
+        const modal = document.getElementById("fxModalBackdrop");
+        const title = document.getElementById("fxModalTitle");
+        const bypassBtn = document.getElementById("trkFxBypassBtn");
+        const divSel = document.getElementById("tfxDelayDivSelect");
+
+        title.textContent = `${tr.name} FX (${tr.label || "STEM"})`;
+        bypassBtn.textContent = tr.fx.enabled ? "FX: ON" : "FX: BYPASS";
+        bypassBtn.classList.toggle("active", tr.fx.enabled);
+        divSel.value = String(tr.fx.delayDiv);
+
+        syncTrackFxModalVisuals();
+        modal.classList.add("open");
+      }
+
+      function closeTrackFxModal() {
+        document.getElementById("fxModalBackdrop").classList.remove("open");
+        renderMixerTracks();
+      }
+
+      function syncTrackFxModalVisuals() {
+        const tr = tracks[activeTrackFxIdx];
+        if (!tr) return;
+        const fx = tr.fx;
+
+        // Cutoff
+        const cutHz = Math.round(40 * Math.pow(500, fx.filtCut));
+        document.getElementById("val-tfx-filtCut").textContent = cutHz >= 1000 ? `${(cutHz / 1000).toFixed(1)} kHz` : `${cutHz} Hz`;
+        setSliderVisual(document.querySelector(`[data-slider="tfx-filtCut"]`), fx.filtCut);
+
+        // Res
+        document.getElementById("val-tfx-filtRes").textContent = `${Math.round(fx.filtRes * 100)}%`;
+        setSliderVisual(document.querySelector(`[data-slider="tfx-filtRes"]`), fx.filtRes);
+
+        // Filter Drive
+        document.getElementById("val-tfx-filtDrive").textContent = `${Math.round(fx.filtDrive * 100)}%`;
+        setSliderVisual(document.querySelector(`[data-slider="tfx-filtDrive"]`), fx.filtDrive);
+
+        // Delay FB
+        document.getElementById("val-tfx-delayFb").textContent = `${Math.round(fx.delayFb * 88)}%`;
+        setSliderVisual(document.querySelector(`[data-slider="tfx-delayFb"]`), fx.delayFb);
+
+        // Delay Tone
+        document.getElementById("val-tfx-delayTone").textContent = fx.delayTone < 0.05 ? "FLAT" : `DAMP ${Math.round(fx.delayTone * 100)}%`;
+        setSliderVisual(document.querySelector(`[data-slider="tfx-delayTone"]`), fx.delayTone);
+
+        // Delay Drive
+        document.getElementById("val-tfx-delayDrive").textContent = `${Math.round(fx.delayDrive * 100)}%`;
+        setSliderVisual(document.querySelector(`[data-slider="tfx-delayDrive"]`), fx.delayDrive);
+
+        // Delay Mix
+        document.getElementById("val-tfx-delayMix").textContent = `${Math.round(fx.delayMix * 100)}%`;
+        setSliderVisual(document.querySelector(`[data-slider="tfx-delayMix"]`), fx.delayMix);
+
+        // Reverb Mix
+        document.getElementById("val-tfx-revMix").textContent = `${Math.round(fx.revMix * 100)}%`;
+        setSliderVisual(document.querySelector(`[data-slider="tfx-revMix"]`), fx.revMix);
+
+        // Reverb Size
+        document.getElementById("val-tfx-revSize").textContent = `${Math.round(fx.revSize * 100)}%`;
+        setSliderVisual(document.querySelector(`[data-slider="tfx-revSize"]`), fx.revSize);
+
+        // Reverb Mod
+        document.getElementById("val-tfx-revMod").textContent = `${Math.round(fx.revMod * 100)}%`;
+        setSliderVisual(document.querySelector(`[data-slider="tfx-revMod"]`), fx.revMod);
+      }
+
       function buildFxSliders() {
         const globalEl = document.getElementById("fxGlobalSliders");
-        const sendEl = document.getElementById("fxSendSliders");
-        if (!globalEl || !sendEl) return;
+        if (!globalEl) return;
         globalEl.innerHTML = "";
-        sendEl.innerHTML = "";
 
         FX_PARAMS.forEach(f => {
           const centerMark = f.bipolar ? `<div class="slider-center-mark"></div>` : "";
           const bipolarAttr = f.bipolar ? `data-bipolar="1"` : "";
-          const html = `
+          globalEl.insertAdjacentHTML("beforeend", `
             <div class="slider-block">
               <div class="slider-header"><span class="label-txt">${f.label}</span><span class="slider-val" id="val-fx-${f.id}">${f.fmt(f.val)}</span></div>
               <div class="slider-track" data-slider="fx-${f.id}" ${bipolarAttr}><div class="slider-rail">${centerMark}<div class="slider-fill"></div><div class="slider-thumb"></div></div></div>
-            </div>`;
-          if (f.section === "global") globalEl.insertAdjacentHTML("beforeend", html);
-          else sendEl.insertAdjacentHTML("beforeend", html);
+            </div>`);
         });
       }
 
       /* =========================================================
-         10. DELEGATED POINTER SLIDER HANDLER (HORIZONTAL & VERTICAL)
+         10. DELEGATED POINTER SLIDER HANDLER
       ========================================================= */
       function setSliderVisual(track, norm) {
         if (!track || !Number.isFinite(norm)) return;
@@ -4315,9 +4579,8 @@ function scheduleTuringStep(stepIndex, time, stepDur) {
           if (id === "tm-tempo") setSliderVisual(track, (state.tempo - 40) / 180);
           else if (id === "tm-drift") setSliderVisual(track, state.drift);
           else if (id === "tm-gate") setSliderVisual(track, state.gateDensity);
+          else if (id === "auto-eq-amt") setSliderVisual(track, state.autoEqIntensity);
           else if (id.startsWith("trk-gain-")) setSliderVisual(track, tracks[Number(id.slice(9))].gain);
-          else if (id.startsWith("trk-tilt-")) setSliderVisual(track, tracks[Number(id.slice(9))].tilt);
-          else if (id.startsWith("trk-send-")) setSliderVisual(track, tracks[Number(id.slice(9))].send);
           else if (id.startsWith("trk-drift-")) setSliderVisual(track, (tracks[Number(id.slice(10))].phaseDrift / 0.06 + 1) / 2);
           else if (id.startsWith("fx-")) { const f = FX_PARAMS.find(x => x.id === id.slice(3)); if (f) setSliderVisual(track, f.val); }
           else if (id.startsWith("arp-")) { const p = ARP_PARAMS.find(x => x.id === id.slice(4)); if (p) setSliderVisual(track, p.val); }
@@ -4332,21 +4595,21 @@ function scheduleTuringStep(stepIndex, time, stepDur) {
         if (id === "tm-tempo") {
           state.tempo = Math.round(40 + n * 180);
           document.getElementById("val-tempo").textContent = `${state.tempo} BPM`;
-          applyPerformanceFx();
+          tracks.forEach(tr => applyTrackFx(tr));
         } else if (id === "tm-drift") {
           state.drift = n; document.getElementById("val-drift").textContent = `${Math.round(n * 100)}%`;
         } else if (id === "tm-gate") {
           state.gateDensity = n; document.getElementById("val-gate").textContent = `${Math.round(n * 100)}%`; renderMatrix();
+        } else if (id === "auto-eq-amt") {
+          state.autoEqIntensity = n;
+          document.getElementById("val-auto-eq-amt").textContent = `${Math.round(n * 100)}%`;
+          applyAutoEqCurves();
         } else if (id.startsWith("trk-gain-")) {
           const i = Number(id.slice(9));
           tracks[i].gain = n;
           const vLbl = document.getElementById(`val-vtrk-gain-${i}`);
           if (vLbl) vLbl.textContent = `${Math.round(n * 100)}%`;
           syncAllMixerChannels();
-        } else if (id.startsWith("trk-tilt-")) {
-          const i = Number(id.slice(9)); tracks[i].tilt = Math.abs(n - 0.5) < 0.03 ? 0.5 : n; document.getElementById(`val-trk-tilt-${i}`).textContent = formatTilt(tracks[i].tilt); syncAllMixerChannels();
-        } else if (id.startsWith("trk-send-")) {
-          const i = Number(id.slice(9)); tracks[i].send = n; document.getElementById(`val-trk-send-${i}`).textContent = `${Math.round(n * 100)}%`; syncAllMixerChannels();
         } else if (id.startsWith("trk-drift-")) {
           const i = Number(id.slice(10)), raw = (n * 2 - 1) * 0.06;
           tracks[i].phaseDrift = Math.abs(raw) < 0.0015 ? 0 : raw;
@@ -4375,6 +4638,13 @@ function scheduleTuringStep(stepIndex, time, stepDur) {
           const idx = Number(id.slice(4)), amt = n * 2 - 1;
           state.mods[idx].amount = Math.abs(amt) < 0.03 ? 0 : amt;
           document.getElementById(`val-mod-${idx}`).textContent = `${state.mods[idx].amount > 0 ? "+" : ""}${Math.round(state.mods[idx].amount * 100)}%`;
+        } else if (id.startsWith("tfx-")) {
+          const tr = tracks[activeTrackFxIdx];
+          if (!tr) return;
+          const paramId = id.slice(4);
+          tr.fx[paramId] = n;
+          syncTrackFxModalVisuals();
+          applyTrackFx(tr);
         }
       }
 
@@ -4420,7 +4690,7 @@ function scheduleTuringStep(stepIndex, time, stepDur) {
       window.addEventListener("pointercancel", endSliderDrag);
 
       /* =========================================================
-         11. TOP-TAB PAGE NAVIGATION & POWER-SAVING RECOVERY
+         11. TOP NAVIGATION & POWER RECOVERY
       ========================================================= */
       const pagesEl = document.getElementById("pages"), navTabs = document.querySelectorAll(".nav-tab");
       function goToPage(index) {
@@ -4440,7 +4710,7 @@ function scheduleTuringStep(stepIndex, time, stepDur) {
       window.addEventListener("pagehide", saveSessionState);
 
       /* =========================================================
-         12. BUTTON ACTIONS & BOOT
+         12. BUTTON ACTIONS & SYSTEM BOOT
       ========================================================= */
       document.getElementById("playBtn").addEventListener("click", toggleRun);
       document.getElementById("liveToggleBtn").addEventListener("click", async () => {
@@ -4458,31 +4728,32 @@ function scheduleTuringStep(stepIndex, time, stepDur) {
         handleTrackCapClick(idx);
       });
 
-      document.getElementById("mixStartBtn").addEventListener("click", startTransport);
-      document.getElementById("mixPauseBtn").addEventListener("click", pauseTransport);
-      document.getElementById("mixResetBtn").addEventListener("click", resetTransport);
-
+      // Transport 'NEW' Session Button with Confirmation
       let newSessionArmed = false, newSessionTimer = null;
       document.getElementById("newSessionBtn").addEventListener("click", async () => {
         const btn = document.getElementById("newSessionBtn");
         if (!newSessionArmed) {
           newSessionArmed = true;
           btn.classList.add("armed");
-          btn.textContent = "CONFIRM RESET?";
+          btn.textContent = "CONFIRM?";
           clearTimeout(newSessionTimer);
           newSessionTimer = setTimeout(() => {
             newSessionArmed = false;
             btn.classList.remove("armed");
-            btn.textContent = "NEW SESSION";
+            btn.textContent = "NEW";
           }, 3500);
           return;
         }
         clearTimeout(newSessionTimer);
         newSessionArmed = false;
         btn.classList.remove("armed");
-        btn.textContent = "NEW SESSION";
+        btn.textContent = "NEW";
         await startFreshSession();
       });
+
+      document.getElementById("mixStartBtn").addEventListener("click", startTransport);
+      document.getElementById("mixPauseBtn").addEventListener("click", pauseTransport);
+      document.getElementById("mixResetBtn").addEventListener("click", resetTransport);
 
       document.querySelectorAll("[data-seq-mode]").forEach(btn => btn.addEventListener("click", () => setSeqMode(btn.dataset.seqMode)));
 
@@ -4576,20 +4847,48 @@ function scheduleTuringStep(stepIndex, time, stepDur) {
         setMasterFxActive(!state.masterFxActive);
       });
 
-      document.getElementById("capLenSelect").addEventListener("change", e => { state.capLen = e.target.value; scheduleSessionSave(); });
-      document.getElementById("delayDivSelect").addEventListener("change", e => {
-        state.delayDiv = Number(e.target.value);
-        if (!state.masterFxActive) setMasterFxActive(true);
-        applyPerformanceFx(); scheduleSessionSave();
+      // AUTO EQ TOGGLE BUTTON
+      document.getElementById("autoEqToggleBtn").addEventListener("click", async () => {
+        if (!ctx) initAudio();
+        await ensureAudioResumed();
+        state.autoEqEnabled = !state.autoEqEnabled;
+        if (state.autoEqEnabled) runAutoEqAnalysis();
+        else applyAutoEqCurves();
+        updateAutoEqUI();
+        scheduleSessionSave();
       });
+
+      // TRACK FX MODAL CONTROLS
+      document.getElementById("fxModalCloseBtn").addEventListener("click", closeTrackFxModal);
+      document.getElementById("fxModalBackdrop").addEventListener("click", e => {
+        if (e.target.id === "fxModalBackdrop") closeTrackFxModal();
+      });
+      document.getElementById("trkFxBypassBtn").addEventListener("click", () => {
+        const tr = tracks[activeTrackFxIdx];
+        if (!tr) return;
+        tr.fx.enabled = !tr.fx.enabled;
+        const btn = document.getElementById("trkFxBypassBtn");
+        btn.textContent = tr.fx.enabled ? "FX: ON" : "FX: BYPASS";
+        btn.classList.toggle("active", tr.fx.enabled);
+        applyTrackFx(tr);
+        scheduleSessionSave();
+      });
+      document.getElementById("tfxDelayDivSelect").addEventListener("change", e => {
+        const tr = tracks[activeTrackFxIdx];
+        if (!tr) return;
+        tr.fx.delayDiv = Number(e.target.value);
+        applyTrackFx(tr);
+        scheduleSessionSave();
+      });
+
+      document.getElementById("capLenSelect").addEventListener("change", e => { state.capLen = e.target.value; scheduleSessionSave(); });
 
       document.getElementById("resetFxBtn").addEventListener("click", () => {
         FX_PARAMS.forEach(f => {
-          f.val = DEFAULT_FX_VALS[f.id] ?? 0;
+          f.val = DEFAULT_FX_VALS[f.id] ?? (f.bipolar ? 0.5 : 0.0);
           const tr = document.querySelector(`[data-slider="fx-${f.id}"]`); if (tr) setSliderVisual(tr, f.val);
           const lbl = document.getElementById(`val-fx-${f.id}`); if (lbl) lbl.textContent = f.fmt(f.val);
         });
-        state.delayDiv = 0.75; document.getElementById("delayDivSelect").value = "0.75";
         applyPerformanceFx(); scheduleSessionSave();
       });
 
@@ -4601,13 +4900,14 @@ function scheduleTuringStep(stepIndex, time, stepDur) {
       document.getElementById("val-drift").textContent = `${Math.round(state.drift * 100)}%`;
       document.getElementById("val-gate").textContent = `${Math.round(state.gateDensity * 100)}%`;
       document.getElementById("capLenSelect").value = state.capLen;
-      document.getElementById("delayDivSelect").value = String(state.delayDiv);
       updateTmRateButtons();
       updateFxEnableUI();
+      updateAutoEqUI();
       updateTopTransportUI();
 
       buildMatrix();
       buildScaleSelect();
+      buildRootKeySelect();
       buildArpDirSelect();
       buildArpUI();
       applySeqModeUI();
