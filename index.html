@@ -2350,9 +2350,6 @@ registerProcessor("pcm-tap-processor", PcmTapProcessor);
         for (let k = 0; k < 8; k++) {
           const osc = ctx.createOscillator();
           osc.setPeriodicWave(waves[k]);
-Here is the exact continuation of the code starting immediately from
-buildWtDrumsEngine:
-
           osc.frequency.value = 0;
           pitchSrc.connect(osc.frequency);
           pitchEnvSrc.connect(osc.frequency);
