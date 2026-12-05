@@ -49,7 +49,6 @@
       background: var(--chassis);
       position: relative;
     }
-    /* Subtle 1960s Braun perforated grille trim */
     .app::before {
       content: "";
       display: block;
@@ -149,7 +148,6 @@
     .cap-progress-fill.visible { opacity: 1; }
     .cap-progress-fill.reached { animation: blink 0.9s infinite; }
 
-    /* OVAL / CAPSULE TACTILE HARDWARE BUTTONS */
     .toggle-btn, .cap-quick-btn, .play-btn, .micro-btn, .rate-btn, .wave-btn, .rand-btn, .rec-main-btn {
       border-radius: 999px;
       font-family: var(--font-sans);
@@ -303,7 +301,6 @@
     .arp-chord-bar.visible { display: flex; }
     .arp-notes-readout { font-family: var(--font-sans); font-size: 9.5px; font-weight: 600; letter-spacing: 0.05em; color: var(--fg); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 
-    /* SOFT-CORNERED MATRIX TRAY & BARS */
     .matrix {
       display: flex;
       flex-direction: column;
@@ -366,10 +363,14 @@
     }
     .minimal-select.left { text-align: left; text-align-last: left; padding: 4px 20px 4px 8px; }
 
-    /* BRAUN LINEAR DIAL SLIDERS */
-    .slider-block { display: flex; flex-direction: column; gap: 2px; }
+    .slider-block { display: flex; flex-direction: column; gap: 2px; border: 1px solid transparent; border-radius: 6px; padding: 2px 4px; transition: background 0.12s ease, border-color 0.12s ease; }
     .slider-block.hidden { display: none; }
+    .slider-block.is-protected { background: var(--plate); border-color: var(--line); }
+    .slider-block.protect-picking { cursor: pointer; border: 1px dashed var(--fg); background: var(--surface); }
+    .slider-block.protect-picking .slider-track { pointer-events: none; opacity: 0.55; }
     .slider-header { display: flex; justify-content: space-between; align-items: baseline; gap: 8px; }
+    .slider-label-left { display: flex; align-items: center; gap: 4px; min-width: 0; }
+    .protect-badge { font-size: 9px; line-height: 1; }
     .tempo-right { display: flex; align-items: center; gap: 8px; }
     .rate-group { display: flex; gap: 3px; }
     .rate-btn { color: var(--muted); font-size: 8.5px; letter-spacing: 0.04em; padding: 2px 7px; }
@@ -393,24 +394,21 @@
     }
     .slider-mod-dot { position: absolute; top: 50%; width: 5px; height: 5px; border-radius: 50%; background: var(--signal-red); transform: translate(-50%, -50%); pointer-events: none; opacity: 0; }
 
-    .engine-bar { display: flex; justify-content: space-between; align-items: center; border-bottom: 1px solid var(--line); padding-bottom: 8px; flex-shrink: 0; }
-    .engine-meta { display: flex; align-items: center; gap: 10px; }
-    .granular-top {
-      display: none;
-      flex-direction: column;
-      gap: 8px;
-      padding: 10px;
+    .engine-bar { display: flex; justify-content: space-between; align-items: center; border-bottom: 1px solid var(--line); padding-bottom: 8px; flex-shrink: 0; gap: 6px; }
+    .engine-meta { display: flex; align-items: center; gap: 6px; }
+    .adsr-head-bar { display: flex; justify-content: space-between; align-items: center; gap: 6px; flex-shrink: 0; }
+    .adsr-grid {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 8px 12px;
+      background: var(--surface);
       border: 1px solid var(--line);
       border-radius: 8px;
-      background: var(--surface);
+      padding: 9px 10px;
+      box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.8);
       flex-shrink: 0;
     }
-    .granular-top.visible { display: flex; }
-    .granular-bar { display: flex; justify-content: space-between; align-items: center; gap: 6px; }
-    .granular-btns { display: flex; gap: 6px; align-items: center; }
-    .wave-canvas { width: 100%; height: 54px; border: 1px solid var(--line-strong); border-radius: 5px; display: block; background: #f6f4ee; }
-    .granular-pickers { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
-    .synth-grid { display: flex; flex-direction: column; gap: 10px; flex-shrink: 0; }
+    .synth-grid { display: flex; flex-direction: column; gap: 8px; flex-shrink: 0; }
     .synth-divider { font-family: var(--font-sans); font-size: 9px; font-weight: 700; letter-spacing: 0.1em; color: var(--muted); text-transform: lowercase; border-bottom: 1px solid var(--line); padding: 6px 0 4px; margin-top: 2px; flex-shrink: 0; }
     .rand-btn {
       width: 100%;
@@ -433,11 +431,11 @@
       gap: 5px;
       box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.8);
     }
-    .mod-top { display: flex; justify-content: space-between; align-items: center; }
-    .mod-id { display: flex; align-items: center; gap: 7px; font-family: var(--font-sans); font-size: 10px; font-weight: 700; letter-spacing: 0.06em; text-transform: lowercase; }
+    .mod-top { display: flex; justify-content: space-between; align-items: center; gap: 6px; }
+    .mod-id { display: flex; align-items: center; gap: 6px; font-family: var(--font-sans); font-size: 10px; font-weight: 700; letter-spacing: 0.06em; text-transform: lowercase; flex-shrink: 0; }
     .mod-led { width: 6px; height: 6px; border: 1px solid var(--line-strong); border-radius: 50%; background: var(--signal-red); opacity: 0.15; }
-    .wave-group { display: flex; gap: 4px; }
-    .wave-btn { color: var(--muted); font-size: 8.5px; letter-spacing: 0.03em; padding: 3px 7px; }
+    .wave-group { display: flex; gap: 3px; flex-wrap: nowrap; }
+    .wave-btn { color: var(--muted); font-size: 8px; letter-spacing: 0.02em; padding: 3px 5.5px; white-space: nowrap; }
     .wave-btn.active { color: var(--surface); background: linear-gradient(180deg, #2d2d29 0%, #1d1d1a 100%); border-color: var(--fg); }
     .mod-selects { display: flex; justify-content: space-between; align-items: center; gap: 12px; }
     .mod-select-wrap { display: flex; align-items: center; gap: 6px; }
@@ -470,8 +468,8 @@
       flex-direction: column;
       gap: 10px;
     }
-    .rec-canvas-wrap { position: relative; border: 1px solid var(--line-strong); border-radius: 6px; background: #f5f3ed; overflow: hidden; }
-    .rec-canvas { width: 100%; height: 92px; display: block; }
+    .rec-canvas-wrap { position: relative; border: 1px solid var(--line-strong); border-radius: 6px; background: #e8e5dc; overflow: hidden; }
+    .rec-canvas { width: 100%; aspect-ratio: 16 / 10; height: auto; display: block; }
     .rec-controls { display: flex; gap: 8px; align-items: center; }
     .rec-main-btn {
       flex: 1;
@@ -492,7 +490,7 @@
     .rec-jam-title-wrap { display: flex; align-items: baseline; gap: 8px; min-width: 0; flex: 1; }
     .rec-jam-title { font-family: var(--font-sans); font-size: 10px; letter-spacing: 0.05em; color: var(--fg); font-weight: 700; flex-shrink: 0; text-transform: lowercase; }
     .rec-export-row { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
-    .rec-preview { width: 100%; max-height: 120px; border: 1px solid var(--line); border-radius: 5px; display: block; background: var(--surface); }
+    .rec-preview { width: 100%; max-height: 150px; border: 1px solid var(--line); border-radius: 5px; display: block; background: var(--surface); }
 
     .mix-transport-bar { display: flex; justify-content: space-between; align-items: center; border-bottom: 1px solid var(--line); padding-bottom: 10px; gap: 6px; flex-shrink: 0; }
     .mix-transport-btns { display: flex; align-items: center; gap: 4px; }
@@ -502,7 +500,6 @@
     .mix-export-strip { display: none; justify-content: space-between; align-items: center; border-bottom: 1px solid var(--line); padding-bottom: 8px; gap: 8px; flex-shrink: 0; }
     .mix-export-strip.visible { display: flex; }
 
-    /* MIXER VERTICAL FADER BANK */
     .fader-bank { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; padding: 2px 0 8px; border-bottom: 1px solid var(--line); flex-shrink: 0; }
     .fader-col {
       display: flex;
@@ -538,7 +535,6 @@
       pointer-events: none;
     }
     .vslider-thumb::after { content: ""; position: absolute; left: 4px; right: 4px; top: 50%; height: 1.5px; background: var(--signal-red); transform: translateY(-50%); }
-    /* Round M & S circular buttons in fader bank */
     .fader-btns { width: 100%; display: grid; grid-template-columns: 1fr 1fr; gap: 4px; justify-items: center; }
     .fader-btns .micro-btn { width: 26px; height: 26px; padding: 0; border-radius: 50%; display: flex; align-items: center; justify-content: center; }
 
@@ -567,11 +563,8 @@
 
     .fx-grid { display: flex; flex-direction: column; gap: 10px; flex-shrink: 0; }
     .fx-grid.bypassed { opacity: 0.45; transition: opacity 0.18s ease; }
-    .fx-subhead { display: flex; justify-content: space-between; align-items: baseline; border-bottom: 1px solid var(--line); padding: 4px 0; font-family: var(--font-sans); font-size: 8.5px; font-weight: 700; letter-spacing: 0.08em; color: var(--fg); text-transform: lowercase; }
-    .fx-subnote { color: var(--muted); font-size: 8px; letter-spacing: 0.04em; }
     .mix-bottom-actions { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; flex-shrink: 0; }
 
-    /* MODAL OVERLAY FOR PER-TRACK FX */
     .fx-modal-backdrop {
       display: none; position: fixed; inset: 0; background: rgba(31, 31, 28, 0.42); backdrop-filter: blur(2px);
       z-index: 1000; justify-content: center; align-items: flex-end;
@@ -734,22 +727,19 @@
           <div class="engine-bar">
             <select class="minimal-select left" id="engineSelect"></select>
             <div class="engine-meta">
-              <span class="slider-val" id="paramCountReadout">13P</span>
+              <span class="slider-val" id="paramCountReadout">10P</span>
               <span class="slider-val" id="noteReadout">—</span>
             </div>
           </div>
 
-          <div class="granular-top" id="granularTop">
-            <div class="granular-bar">
-              <span class="title" id="granStatus">1-Bar Buffer</span>
-              <div class="granular-btns">
-                <button class="micro-btn" id="micSampleBtn">MIC 1-BAR</button>
-                <button class="micro-btn" id="genSampleBtn">NEW 1-BAR</button>
-              </div>
+          <div class="adsr-head-bar">
+            <span class="title" id="adsrHeadTitle">adsr envelope</span>
+            <div class="preset-actions">
+              <button class="micro-btn" id="protectModeBtn">🔒 lock</button>
+              <button class="micro-btn" id="resetEngineBtn">rst</button>
             </div>
-            <canvas class="wave-canvas" id="granularWave"></canvas>
-            <div class="granular-pickers" id="granularPickers"></div>
           </div>
+          <div class="adsr-grid" id="adsrSliders"></div>
 
           <div class="synth-grid" id="synthSliders"></div>
           <button class="rand-btn" id="randomizeBtn">RANDOMIZE ALL</button>
@@ -783,7 +773,7 @@
                 </div>
               </div>
               <div class="rec-canvas-wrap">
-                <canvas class="rec-canvas" id="recCanvas" width="640" height="240"></canvas>
+                <canvas class="rec-canvas" id="recCanvas" width="720" height="450"></canvas>
               </div>
               <div class="rec-controls">
                 <button class="rec-main-btn" id="recBtn">
@@ -849,7 +839,6 @@
             <div id="fxGlobalSliders" class="fx-grid"></div>
           </div>
 
-          <!-- AUTO EQ (OPTION B: CONTENT-AWARE ENERGY SEPARATION) -->
           <div class="auto-eq-box">
             <div class="section-head" style="margin-bottom:0;">
               <span class="title">AUTO EQ (CONTENT-AWARE)</span>
@@ -878,7 +867,7 @@
       </div>
     </main>
 
-    <!-- MODAL FOR PER-TRACK FX (FILTER, DELAY, REVERB) -->
+    <!-- MODAL FOR PER-TRACK FX -->
     <div class="fx-modal-backdrop" id="fxModalBackdrop">
       <div class="fx-modal-sheet" id="fxModalSheet">
         <div class="fx-modal-head">
@@ -991,7 +980,6 @@
         { id: "octJump",   label: "Step Oct Jump", val: 0.00,  fmt: v => `${Math.round(v * 100)}%` }
       ];
 
-      // GLOBAL MASTER FX: DJ Filter, Res, Warm, Cassette, Broken
       const FX_PARAMS = [
         { id: "djFilter",  label: "DJ Filter",    val: 0.50, bipolar: true, fmt: v => Math.abs(v - 0.5) < 0.03 ? "FLAT" : v < 0.5 ? `LP ${Math.round(90 * Math.pow(190, v / 0.47))} Hz` : `HP ${Math.round(25 * Math.pow(240, (v - 0.53) / 0.47))} Hz` },
         { id: "djRes",     label: "Filter Res",   val: 0.00, fmt: v => `${(0.7 + v * 7.5).toFixed(1)}` },
@@ -1006,9 +994,9 @@
       const OSC3_OCTAVES = [-24, -12, -5, 0, 12];
       const WT_FRAME_NAMES = ["SUB", "WARM", "WOOD", "RIM", "ZAP", "CLANG", "BIT", "FUZZ"];
       const WT_JUMP_MAPS = [
-        [0, 5, 2, 7, 1, 4, 6, 3],
-        [0, 3, 7, 1, 5, 2, 6, 4],
-        [7, 0, 6, 2, 5, 1, 4, 3]
+        [4, 7, 1, 5, 0, 6, 2, 3],
+        [6, 2, 7, 0, 5, 1, 4, 3],
+        [7, 3, 6, 1, 5, 2, 4, 0]
       ];
 
       function formatWtCurve(v) {
@@ -1033,18 +1021,26 @@
       }
 
       function getCutoffHz(norm) { return 75 * Math.pow(190, Math.max(0, Math.min(1, norm))); }
-      function getAttackSec(norm) { return 0.010 + Math.pow(Math.max(0, Math.min(1, norm)), 2.2) * 0.85; }
-      function getDecaySec(norm) { return 0.045 + Math.pow(Math.max(0, Math.min(1, norm)), 2.0) * 1.65; }
+      function getAttackSec(norm) { return 0.004 + Math.pow(Math.max(0, Math.min(1, norm)), 2.0) * 0.65; }
+      function getDecaySec(norm) { return 0.024 + Math.pow(Math.max(0, Math.min(1, norm)), 1.7) * 1.55; }
+      function getReleaseSec(norm) { return 0.020 + Math.pow(Math.max(0, Math.min(1, norm)), 1.7) * 1.85; }
       function getGlideSec(norm) { return norm < 0.03 ? 0.008 : 0.008 + Math.pow(norm, 2) * 0.28; }
       function getWtBaseHz(norm) { return 32 * Math.pow(13.75, Math.max(0, Math.min(1, norm))); }
       function getWtPitchDecSec(norm) { return 0.006 + Math.pow(Math.max(0, Math.min(1, norm)), 1.6) * 0.234; }
       function getWtNoiseHz(norm) { return 400 * Math.pow(27.5, Math.max(0, Math.min(1, norm))); }
       function getWtNoiseDecSec(norm) { return 0.015 + Math.pow(Math.max(0, Math.min(1, norm)), 1.7) * 0.635; }
-      function getWtBodyDecSec(norm) { return 0.035 + Math.pow(Math.max(0, Math.min(1, norm)), 1.7) * 1.365; }
+
+      const ADSR_DEFS = [
+        { id: "attack",  label: "Attack",  fmt: v => `${Math.round(getAttackSec(v) * 1000)} ms` },
+        { id: "decay",   label: "Decay",   fmt: v => `${Math.round(getDecaySec(v) * 1000)} ms` },
+        { id: "sustain", label: "Sustain", fmt: v => `${Math.round(v * 100)}%` },
+        { id: "release", label: "Release", fmt: v => `${Math.round(getReleaseSec(v) * 1000)} ms` }
+      ];
 
       const ENGINES = {
         hybrid: {
           id: "hybrid", name: "01 HYBRID FM", short: "HYBRID FM",
+          adsr: { attack: 0.08, decay: 0.38, sustain: 0.28, release: 0.28 },
           params: [
             { id: "fmIndex",   label: "FM Index",     val: 0.28, group: "FM CORE", fmt: v => `${Math.round(v * 100)}%` },
             { id: "fmRatio",   label: "FM Ratio",     val: 0.33, fmt: v => `${getRatioVal(v, RATIO_STOPS).toFixed(2)}x` },
@@ -1054,15 +1050,13 @@
             { id: "ringFb",    label: "Ring / FB",    val: 0.10, fmt: v => `${Math.round(v * 100)}%` },
             { id: "subLevel",  label: "Sub Weight",   val: 0.32, fmt: v => `${Math.round(v * 100)}%` },
             { id: "comb",      label: "Comb Body",    val: 0.16, fmt: v => `${Math.round(v * 100)}%` },
-            { id: "cutoff",    label: "Cutoff",       val: 0.72, group: "FILTER & ENV", fmt: v => `${Math.round(getCutoffHz(v))} Hz` },
-            { id: "resonance", label: "Resonance",    val: 0.18, fmt: v => `${(0.7 + v * 8.8).toFixed(1)}` },
-            { id: "attack",    label: "Attack",       val: 0.10, fmt: v => `${Math.round(getAttackSec(v) * 1000)} ms` },
-            { id: "decay",     label: "Decay",        val: 0.38, fmt: v => `${Math.round(getDecaySec(v) * 1000)} ms` },
-            { id: "sustain",   label: "Sustain",      val: 0.28, fmt: v => `${Math.round(v * 100)}%` }
+            { id: "cutoff",    label: "Cutoff",       val: 0.72, group: "FILTER", fmt: v => `${Math.round(getCutoffHz(v))} Hz` },
+            { id: "resonance", label: "Resonance",    val: 0.18, fmt: v => `${(0.7 + v * 8.8).toFixed(1)}` }
           ]
         },
         buchla: {
           id: "buchla", name: "02 BUCHLA 259", short: "BUCHLA 259",
+          adsr: { attack: 0.03, decay: 0.44, sustain: 0.16, release: 0.32 },
           params: [
             { id: "timbre",    label: "Timbre Fold",    val: 0.32, group: "COMPLEX OSC", fmt: v => `${Math.round(v * 100)}%` },
             { id: "symmetry",  label: "Symmetry",       val: 0.38, fmt: v => `${Math.round((v - 0.5) * 200)}%` },
@@ -1074,13 +1068,12 @@
             { id: "glide",     label: "Portamento",     val: 0.08, fmt: v => `${Math.round(getGlideSec(v) * 1000)} ms` },
             { id: "cutoff",    label: "LPG Tone",       val: 0.65, group: "292 VACTROL LPG", fmt: v => `${Math.round(getCutoffHz(v))} Hz` },
             { id: "strike",    label: "Vactrol Strike", val: 0.64, fmt: v => `${Math.round(v * 100)}%` },
-            { id: "decay",     label: "LPG Decay",      val: 0.44, fmt: v => `${Math.round((0.05 + Math.pow(v, 1.8) * 1.55) * 1000)} ms` },
-            { id: "resonance", label: "Gate Ping",      val: 0.18, fmt: v => `${(0.7 + v * 3.8).toFixed(1)}` },
-            { id: "sustain",   label: "LPG Hold",       val: 0.16, fmt: v => `${Math.round(v * 100)}%` }
+            { id: "resonance", label: "Gate Ping",      val: 0.18, fmt: v => `${(0.7 + v * 3.8).toFixed(1)}` }
           ]
         },
         rings: {
           id: "rings", name: "03 RINGS PM", short: "RINGS PM",
+          adsr: { attack: 0.01, decay: 0.54, sustain: 0.00, release: 0.42 },
           params: [
             { id: "structure", label: "Structure",      val: 0.34, group: "RESONATOR", fmt: v => `${Math.round(v * 100)}%` },
             { id: "bright",    label: "Brightness",     val: 0.58, fmt: v => `${Math.round(v * 100)}%` },
@@ -1092,13 +1085,12 @@
             { id: "mallet",    label: "Mallet Hard",    val: 0.42, group: "EXCITER & BODY", fmt: v => `${Math.round(v * 100)}%` },
             { id: "noiseTail", label: "Exciter Bow",    val: 0.10, fmt: v => `${Math.round(v * 100)}%` },
             { id: "subBody",   label: "Wood Body",      val: 0.36, fmt: v => `${Math.round(v * 100)}%` },
-            { id: "cutoff",    label: "Body Tone",      val: 0.78, fmt: v => `${Math.round(getCutoffHz(v))} Hz` },
-            { id: "attack",    label: "Bow / Attack",   val: 0.02, fmt: v => `${Math.round((0.005 + Math.pow(v, 2) * 0.42) * 1000)} ms` },
-            { id: "decay",     label: "Tail Release",   val: 0.54, fmt: v => `${Math.round((0.09 + Math.pow(v, 1.8) * 1.9) * 1000)} ms` }
+            { id: "cutoff",    label: "Body Tone",      val: 0.78, fmt: v => `${Math.round(getCutoffHz(v))} Hz` }
           ]
         },
         analog: {
           id: "analog", name: "04 ANALOG 3X", short: "ANALOG 3X",
+          adsr: { attack: 0.08, decay: 0.44, sustain: 0.38, release: 0.30 },
           params: [
             { id: "osc1Wave",   label: "Osc 1 Wave",     val: 0.55, group: "OSCILLATOR 1", fmt: v => v < 0.33 ? "TRI" : v < 0.68 ? "SAW" : "SQR" },
             { id: "osc1Level",  label: "Osc 1 Level",    val: 0.78, fmt: v => `${Math.round(v * 100)}%` },
@@ -1115,34 +1107,12 @@
             { id: "resonance",  label: "Resonance",      val: 0.26, fmt: v => `${(0.7 + v * 8.3).toFixed(1)}` },
             { id: "envAmt",     label: "Filter Env Amt", val: 0.52, fmt: v => `${Math.round(v * 100)}%` },
             { id: "filtDecay",  label: "Filter Decay",   val: 0.36, fmt: v => `${Math.round(getDecaySec(v) * 1000)} ms` },
-            { id: "attack",     label: "Amp Attack",     val: 0.08, group: "AMP & GLIDE", fmt: v => `${Math.round(getAttackSec(v) * 1000)} ms` },
-            { id: "decay",      label: "Amp Decay",      val: 0.44, fmt: v => `${Math.round(getDecaySec(v) * 1000)} ms` },
-            { id: "sustain",    label: "Amp Sustain",    val: 0.38, fmt: v => `${Math.round(v * 100)}%` },
             { id: "glide",      label: "Glide",          val: 0.06, fmt: v => `${Math.round(getGlideSec(v) * 1000)} ms` }
           ]
         },
-        granular: {
-          id: "granular", name: "05 GRANULAR", short: "GRANULAR",
-          params: [
-            { id: "pos",        label: "Start Pos",    val: 0.14, picker: true, fmt: v => `${Math.round(v * 100)}%` },
-            { id: "span",       label: "Span",         val: 0.38, picker: true, fmt: v => `${Math.round((0.04 + v * 0.96) * 100)}%` },
-            { id: "grainSize",  label: "Grain Size",   val: 0.38, group: "GRAIN ENGINE", fmt: v => `${Math.round(28 + v * 350)} ms` },
-            { id: "density",    label: "Density",      val: 0.42, fmt: v => `${Math.round(3 + v * 28)} /s` },
-            { id: "shape",      label: "Grain Shape",  val: 0.65, fmt: v => `${Math.round(v * 100)}%` },
-            { id: "pitch",      label: "Pitch Shift",  val: 0.50, fmt: v => { const st = Math.round((v - 0.5) * 24); return `${st > 0 ? "+" : ""}${st} st`; } },
-            { id: "pitchTrack", label: "Key Track",    val: 0.85, fmt: v => `${Math.round(v * 100)}%` },
-            { id: "spray",      label: "Pos Spray",    val: 0.20, fmt: v => `${Math.round(v * 100)}%` },
-            { id: "detune",     label: "Pitch Spray",  val: 0.14, fmt: v => `${Math.round(v * 100)}%` },
-            { id: "shimmer",    label: "Oct Shimmer",  val: 0.16, fmt: v => `${Math.round(v * 100)}%` },
-            { id: "cutoff",     label: "Cutoff",       val: 0.78, group: "FILTER & ENV", fmt: v => `${Math.round(getCutoffHz(v))} Hz` },
-            { id: "resonance",  label: "Resonance",    val: 0.14, fmt: v => `${(0.7 + v * 7.8).toFixed(1)}` },
-            { id: "attack",     label: "Attack",       val: 0.10, fmt: v => `${Math.round(getAttackSec(v) * 1000)} ms` },
-            { id: "decay",      label: "Decay",        val: 0.48, fmt: v => `${Math.round(getDecaySec(v) * 1000)} ms` },
-            { id: "sustain",    label: "Sustain",      val: 0.52, fmt: v => `${Math.round(v * 100)}%` }
-          ]
-        },
         wtdrums: {
-          id: "wtdrums", name: "06 WT DRUMS", short: "WT DRUMS",
+          id: "wtdrums", name: "05 WT DRUMS", short: "WT DRUMS",
+          adsr: { attack: 0.00, decay: 0.34, sustain: 0.00, release: 0.20 },
           params: [
             { id: "wavePos",    label: "Wave Pos",     val: 0.15, group: "WAVETABLE CORE", fmt: v => `${WT_FRAME_NAMES[Math.min(7, Math.round(v * 7))]} · ${Math.round(v * 100)}%` },
             { id: "wtCurve",    label: "WT Jump",      val: 0.00, fmt: v => formatWtCurve(v) },
@@ -1156,20 +1126,21 @@
             { id: "noiseMix",   label: "Noise / Hat",  val: 0.18, group: "NOISE & SNAP", fmt: v => `${Math.round(v * 100)}%` },
             { id: "noiseTone",  label: "Noise Filter", val: 0.55, fmt: v => `${Math.round(getWtNoiseHz(v))} Hz` },
             { id: "noiseDecay", label: "Noise Decay",  val: 0.22, fmt: v => `${Math.round(getWtNoiseDecSec(v) * 1000)} ms` },
-            { id: "cutoff",     label: "Cutoff",       val: 0.74, group: "FILTER & AMP", fmt: v => `${Math.round(getCutoffHz(v))} Hz` },
-            { id: "resonance",  label: "Resonance",    val: 0.20, fmt: v => `${(0.7 + v * 7.8).toFixed(1)}` },
-            { id: "decay",      label: "Body Decay",   val: 0.34, fmt: v => `${Math.round(getWtBodyDecSec(v) * 1000)} ms` }
+            { id: "cutoff",     label: "Cutoff",       val: 0.74, group: "FILTER", fmt: v => `${Math.round(getCutoffHz(v))} Hz` },
+            { id: "resonance",  label: "Resonance",    val: 0.20, fmt: v => `${(0.7 + v * 7.8).toFixed(1)}` }
           ]
         }
       };
 
-      const ENGINE_ORDER = ["hybrid", "buchla", "rings", "analog", "granular", "wtdrums"];
+      const ENGINE_ORDER = ["hybrid", "buchla", "rings", "analog", "wtdrums"];
       const DEFAULT_ARP_VALS = Object.fromEntries(ARP_PARAMS.map(p => [p.id, p.val]));
       const DEFAULT_FX_VALS = Object.fromEntries(FX_PARAMS.map(f => [f.id, f.val]));
       const DEFAULT_ENGINE_VALS = {};
+      const DEFAULT_ADSR_VALS = {};
       ENGINE_ORDER.forEach(eid => {
         DEFAULT_ENGINE_VALS[eid] = {};
         ENGINES[eid].params.forEach(p => { DEFAULT_ENGINE_VALS[eid][p.id] = p.val; });
+        DEFAULT_ADSR_VALS[eid] = { ...ENGINES[eid].adsr };
       });
 
       const DIVISIONS = [
@@ -1178,9 +1149,16 @@
         { label: "1/8", beats: 0.5 }, { label: "1/8T", beats: 1/3 }, { label: "1/16", beats: 0.25 },
         { label: "1/32", beats: 0.125 }
       ];
-      const WAVEFORMS = ["SIN", "TRI", "SAW", "SQR", "S&H"];
+      const WAVEFORMS = ["SIN", "TRI", "SAW", "SQR", "S&H", "S.RND"];
       const NOTE_NAMES = ["C", "C#", "D", "D#", "E", "F", "F#", "G", "G#", "A", "A#", "B"];
 
+      function createDefaultProtectedParams() {
+        const obj = {};
+        ENGINE_ORDER.forEach(eid => { obj[eid] = {}; });
+        return obj;
+      }
+
+      let protectMode = false;
       const state = {
         page: 0, running: false, paused: false,
         liveFeedOn: true, mixEnabled: true,
@@ -1190,17 +1168,17 @@
         currentStep: 0, arpStepCounter: 0, masterStep: 0, masterBarTotal: 0, audibleBar: 1,
         capLen: "1", masterFxActive: false,
         autoEqEnabled: false, autoEqIntensity: 0.65, autoEqRoles: ["—", "—", "—", "—"],
+        protectedParams: createDefaultProtectedParams(),
         steps: [], arp: { dir: "up", seedDegrees: [], stepSeeds: [] },
         mods: [
-          { wave: "SIN", divIndex: 3, target: "cutoff",      amount: 0.0, phase: 0, shVal: 0, lastCycle: -1 },
-          { wave: "TRI", divIndex: 5, target: "gateDensity", amount: 0.0, phase: 0, shVal: 0, lastCycle: -1 },
-          { wave: "S&H", divIndex: 6, target: "none",        amount: 0.0, phase: 0, shVal: 0, lastCycle: -1 },
-          { wave: "SAW", divIndex: 2, target: "none",        amount: 0.0, phase: 0, shVal: 0, lastCycle: -1 }
+          { wave: "SIN",   divIndex: 3, target: "cutoff",      amount: 0.0, phase: 0, shVal: 0, srPrev: 0, srNext: 0, lastCycle: -1 },
+          { wave: "TRI",   divIndex: 5, target: "gateDensity", amount: 0.0, phase: 0, shVal: 0, srPrev: 0, srNext: 0, lastCycle: -1 },
+          { wave: "S&H",   divIndex: 6, target: "none",        amount: 0.0, phase: 0, shVal: 0, srPrev: 0, srNext: 0, lastCycle: -1 },
+          { wave: "S.RND", divIndex: 4, target: "none",        amount: 0.0, phase: 0, shVal: 0, srPrev: 0, srNext: 0, lastCycle: -1 }
         ],
         modOffsets: {}
       };
 
-      // 4 Stem Tracks with Per-Track FX (Filter, Delay, Reverb)
       const tracks = Array.from({ length: 4 }, (_, i) => ({
         id: i, name: `T0${i + 1}`, label: "", buffer: null, bars: 0, isFreeLen: false,
         recBpm: 118, mode: "lock", phaseDrift: 0, gain: 0.85,
@@ -1232,7 +1210,7 @@
       /* =========================================================
          1B. AUTO-SAVE SESSION & INDEXEDDB AUDIO PERSISTENCE
       ========================================================= */
-      const SESSION_KEY = "minimal_01_05_session_v3";
+      const SESSION_KEY = "minimal_01_05_session_v4";
       const IDB_NAME = "minimal_01_05_audio_v2";
       const IDB_STORE = "buffers";
       let saveSessionTimer = null;
@@ -1321,12 +1299,32 @@
         return real;
       }
 
+      async function restoreAudioBuffersFromIDB() {
+        for (let i = 0; i < 4; i++) {
+          const tr = tracks[i];
+          if (!tr._expectAudio) continue;
+          const buf = await loadBufferFromIDB(`track-${i}`);
+          if (buf) {
+            tr.buffer = buf;
+          } else {
+            tr._expectAudio = false;
+            tr.bars = 0; tr.isFreeLen = false; tr.label = "";
+          }
+        }
+        if (state.autoEqEnabled) runAutoEqAnalysis();
+        updateTopTransportUI();
+        renderMixerFaderBank();
+        renderMixerTracks();
+      }
+
       function saveSessionState() {
         try {
           const engineParams = {};
+          const engineAdsr = {};
           ENGINE_ORDER.forEach(eid => {
             engineParams[eid] = {};
             ENGINES[eid].params.forEach(p => { engineParams[eid][p.id] = p.val; });
+            engineAdsr[eid] = { ...ENGINES[eid].adsr };
           });
           const arpParams = {};
           ARP_PARAMS.forEach(p => { arpParams[p.id] = p.val; });
@@ -1340,9 +1338,10 @@
             gateDensity: state.gateDensity, scaleIndex: state.scaleIndex, rootNote: state.rootNote,
             capLen: state.capLen, masterFxActive: state.masterFxActive,
             autoEqEnabled: state.autoEqEnabled, autoEqIntensity: state.autoEqIntensity,
+            protectedParams: state.protectedParams,
             steps: state.steps.map(s => ({ pitch: s.pitch, gateVal: s.gateVal })),
             arp: { dir: state.arp.dir, seedDegrees: [...state.arp.seedDegrees], stepSeeds: state.arp.stepSeeds.map(s => ({ ...s })), params: arpParams },
-            engineParams, fxParams,
+            engineParams, engineAdsr, fxParams,
             mods: state.mods.map(m => ({ wave: m.wave, divIndex: m.divIndex, target: m.target, amount: m.amount })),
             tracksMeta: tracks.map(tr => ({
               hasAudio: Boolean(tr.buffer), label: tr.label, bars: tr.bars, isFreeLen: tr.isFreeLen,
@@ -1381,6 +1380,12 @@
           if (typeof p.autoEqEnabled === "boolean") state.autoEqEnabled = p.autoEqEnabled;
           if (Number.isFinite(p.autoEqIntensity)) state.autoEqIntensity = Math.max(0, Math.min(1, p.autoEqIntensity));
 
+          if (p.protectedParams && typeof p.protectedParams === "object") {
+            ENGINE_ORDER.forEach(eid => {
+              state.protectedParams[eid] = (p.protectedParams[eid] && typeof p.protectedParams[eid] === "object") ? { ...p.protectedParams[eid] } : {};
+            });
+          }
+
           if (Array.isArray(p.steps) && p.steps.length === 64) {
             state.steps = p.steps.map(s => ({
               pitch: Number.isFinite(s.pitch) ? Math.max(0, Math.min(1, s.pitch)) : Math.random(),
@@ -1407,6 +1412,15 @@
               ENGINES[eid].params.forEach(param => {
                 const val = p.engineParams[eid][param.id];
                 if (Number.isFinite(val)) param.val = Math.max(0, Math.min(1, val));
+              });
+            });
+          }
+          if (p.engineAdsr) {
+            ENGINE_ORDER.forEach(eid => {
+              if (!p.engineAdsr[eid]) return;
+              ADSR_DEFS.forEach(ad => {
+                const val = p.engineAdsr[eid][ad.id];
+                if (Number.isFinite(val)) ENGINES[eid].adsr[ad.id] = Math.max(0, Math.min(1, val));
               });
             });
           }
@@ -1450,7 +1464,6 @@
 
         try { localStorage.removeItem(SESSION_KEY); } catch (e) {}
         await Promise.all([
-          deleteBufferFromIDB("granular"),
           deleteBufferFromIDB("track-0"),
           deleteBufferFromIDB("track-1"),
           deleteBufferFromIDB("track-2"),
@@ -1465,6 +1478,8 @@
         state.autoEqEnabled = false;
         state.autoEqIntensity = 0.65;
         state.autoEqRoles = ["—", "—", "—", "—"];
+        state.protectedParams = createDefaultProtectedParams();
+        protectMode = false;
         state.tempo = 118;
         state.tmRate = 1;
         state.drift = 0.12;
@@ -1485,13 +1500,14 @@
         FX_PARAMS.forEach(f => { f.val = DEFAULT_FX_VALS[f.id]; });
         ENGINE_ORDER.forEach(eid => {
           ENGINES[eid].params.forEach(p => { p.val = DEFAULT_ENGINE_VALS[eid][p.id]; });
+          ENGINES[eid].adsr = { ...DEFAULT_ADSR_VALS[eid] };
         });
 
         const defaultMods = [
-          { wave: "SIN", divIndex: 3, target: "cutoff",      amount: 0.0 },
-          { wave: "TRI", divIndex: 5, target: "gateDensity", amount: 0.0 },
-          { wave: "S&H", divIndex: 6, target: "none",        amount: 0.0 },
-          { wave: "SAW", divIndex: 2, target: "none",        amount: 0.0 }
+          { wave: "SIN",   divIndex: 3, target: "cutoff",      amount: 0.0 },
+          { wave: "TRI",   divIndex: 5, target: "gateDensity", amount: 0.0 },
+          { wave: "S&H",   divIndex: 6, target: "none",        amount: 0.0 },
+          { wave: "S.RND", divIndex: 4, target: "none",        amount: 0.0 }
         ];
         defaultMods.forEach((dm, i) => {
           state.mods[i].wave = dm.wave;
@@ -1514,10 +1530,7 @@
           };
         });
 
-        granularBuffer = null;
-        granularPeaks.fill(0);
         if (ctx) {
-          generateOneBarBuffer(state.tempo);
           activateEngineRouting(state.engineId);
           applySynthParams(ctx.currentTime + 0.015);
           syncAllMixerChannels(ctx.currentTime + 0.015);
@@ -1551,7 +1564,11 @@
       function getCurrentEngine() { return ENGINES[state.engineId]; }
       function getEffectiveGateDensity() { return Math.max(0.02, Math.min(1, state.gateDensity + (state.modOffsets.gateDensity || 0))); }
       function getEffectiveParam(id) {
-        const p = getCurrentEngine().params.find(s => s.id === id);
+        const eng = getCurrentEngine();
+        if (eng.adsr && id in eng.adsr) {
+          return Math.max(0, Math.min(1, eng.adsr[id] + (state.modOffsets[id] || 0)));
+        }
+        const p = eng.params.find(s => s.id === id);
         return p ? Math.max(0, Math.min(1, p.val + (state.modOffsets[id] || 0))) : 0;
       }
       function getEffectiveArpParam(id) {
@@ -1647,8 +1664,7 @@
       ========================================================= */
       let ctx = null, master = null, fxNodes = null, engAudio = {};
       let lastNoteFreq = 130.81, activeNoteLabel = "—", freqTimeline = [{ time: 0, freq: 130.81 }];
-      let granularBuffer = null, granularPeaks = new Float32Array(160), activeGrainsVis = [];
-      let isMicSampling = false, micSampleProgress = 0, ringsVoices = [];
+      let ringsVoices = [];
       let wtEnvState = { trigTime: -10, dur: 0.05, offset: 0 };
       let activeConnectedEngine = null, engineSwitchToken = 0;
 
@@ -1752,11 +1768,6 @@ registerProcessor("pcm-tap-processor", PcmTapProcessor);
         for (let i = 0; i < samples; i++) c[i] = Math.tanh((((i * 2) / (samples - 1)) - 1) * drive) / norm;
         return c;
       }
-      function makeUnitySatCurve(samples = 513) {
-        const c = new Float32Array(samples);
-        for (let i = 0; i < samples; i++) c[i] = Math.tanh((i * 2) / (samples - 1) - 1);
-        return c;
-      }
       function makeWarmCurve(drive = 1.4, samples = 513) {
         const c = new Float32Array(samples);
         for (let i = 0; i < samples; i++) {
@@ -1783,40 +1794,6 @@ registerProcessor("pcm-tap-processor", PcmTapProcessor);
           data[i] = Math.max(-1, Math.min(1, b0 + b1 + b2 + w * 0.18));
         }
         return buf;
-      }
-
-      function computePeaks(buffer) {
-        const data = buffer.getChannelData(0), bins = granularPeaks.length, step = Math.max(1, Math.floor(data.length / bins));
-        for (let i = 0; i < bins; i++) {
-          let max = 0; const start = i * step, end = Math.min(data.length, start + step);
-          for (let j = start; j < end; j++) { const v = Math.abs(data[j]); if (v > max) max = v; }
-          granularPeaks[i] = max;
-        }
-      }
-
-      function generateOneBarBuffer(bpm = state.tempo) {
-        if (!ctx) return;
-        const barSec = Math.max(0.8, Math.min(6.0, (4 * 60) / bpm));
-        const len = Math.floor(ctx.sampleRate * barSec);
-        const buf = ctx.createBuffer(1, len, ctx.sampleRate), d = buf.getChannelData(0);
-        const scale = SCALES[state.scaleIndex].intervals;
-        const root = state.rootNote || 0;
-        const chordMidi = [36 + root + scale[0], 48 + root + scale[1 % scale.length], 48 + root + scale[2 % scale.length], 60 + root + scale[3 % scale.length]];
-        const freqs = chordMidi.map(m => 440 * Math.pow(2, (m - 69) / 12));
-
-        for (let i = 0; i < len; i++) {
-          const t = i / ctx.sampleRate;
-          let s = 0;
-          for (let k = 0; k < freqs.length; k++) {
-            const f = freqs[k], lfo = 0.65 + 0.35 * Math.sin(2 * Math.PI * (0.5 + k * 0.37) * t);
-            s += Math.sin(2 * Math.PI * f * t + Math.sin(2 * Math.PI * f * 2 * t) * 0.25) * lfo * 0.28;
-          }
-          const fade = Math.min(1, i / 500, (len - 1 - i) / 500);
-          d[i] = Math.tanh(s * 1.15) * fade;
-        }
-        granularBuffer = buf;
-        computePeaks(buf);
-        saveBufferToIDB("granular", buf);
       }
 
       function createTrackChannelStrip(trackIdx, mixBus) {
@@ -2219,7 +2196,7 @@ registerProcessor("pcm-tap-processor", PcmTapProcessor);
         if (ctx.state === "running" && state.running) {
           const now = ctx.currentTime;
           if (now - masterNextTime > 0.25 || masterNextTime - now > 2.0) {
-            masterNextTime = now + 0.05; tmNextTime = now + 0.05; nextGrainTime = now + 0.05;
+            masterNextTime = now + 0.05; tmNextTime = now + 0.05;
           }
           if (!schedulerTimer) schedulerTimer = setInterval(schedulerTick, 20);
           tracks.forEach(tr => {
@@ -2253,7 +2230,6 @@ registerProcessor("pcm-tap-processor", PcmTapProcessor);
           if (tr.buffer) tr.buffer = materializePendingBuffer(tr.buffer);
           applyTrackFx(tr);
         });
-        if (granularBuffer) granularBuffer = materializePendingBuffer(granularBuffer);
 
         const fxOutBus = ctx.createGain();
         buildGlobalFxChain(mixSumBus, fxOutBus);
@@ -2262,7 +2238,7 @@ registerProcessor("pcm-tap-processor", PcmTapProcessor);
         const safetyClipper = ctx.createWaveShaper(); safetyClipper.curve = makeSafetyClipCurve(1025); safetyClipper.oversample = "2x";
         const safetyPost = ctx.createGain(); safetyPost.gain.value = 2.0;
         const masterGain = ctx.createGain(); masterGain.gain.value = 0.88;
-        const analyser = ctx.createAnalyser(); analyser.fftSize = 512;
+        const analyser = ctx.createAnalyser(); analyser.fftSize = 512; analyser.smoothingTimeConstant = 0.72;
         const audioDest = ctx.createMediaStreamDestination();
 
         engineBus.connect(subClean); subClean.connect(toneBus);
@@ -2286,8 +2262,6 @@ registerProcessor("pcm-tap-processor", PcmTapProcessor);
 
         workletReadyPromise = setupAudioWorklets(stemBus, masterTapBus);
 
-        if (!granularBuffer) generateOneBarBuffer(state.tempo);
-        else computePeaks(granularBuffer);
         activateEngineRouting(state.engineId);
         applySynthParams(ctx.currentTime + 0.015);
         syncAllMixerChannels(ctx.currentTime + 0.015);
@@ -2301,7 +2275,6 @@ registerProcessor("pcm-tap-processor", PcmTapProcessor);
         else if (id === "buchla") buildBuchlaEngine(outGain);
         else if (id === "rings") buildRingsEngine(outGain);
         else if (id === "analog") buildAnalogEngine(outGain);
-        else if (id === "granular") buildGranularEngine(outGain);
         else if (id === "wtdrums") buildWtDrumsEngine(outGain);
         if (engAudio[id]) { engAudio[id].outGain = outGain; engAudio[id].connected = false; }
       }
@@ -2332,7 +2305,7 @@ registerProcessor("pcm-tap-processor", PcmTapProcessor);
         return token;
       }
 
-      /* --- SYNTH ENGINES 0–5 (HYBRID, BUCHLA, RINGS, ANALOG, GRANULAR, WT DRUMS) --- */
+      /* --- SYNTH ENGINES: HYBRID, BUCHLA, RINGS, ANALOG, WT DRUMS --- */
       function buildHybridEngine(dest) {
         const carrier = ctx.createOscillator(); carrier.type = "sine"; carrier.frequency.value = lastNoteFreq;
         const subOsc = ctx.createOscillator(); subOsc.type = "sine"; subOsc.frequency.value = lastNoteFreq * 0.5;
@@ -2467,7 +2440,7 @@ registerProcessor("pcm-tap-processor", PcmTapProcessor);
 
       function createKarplusStringBuffer(freq, durationSec, params) {
         const sr = ctx.sampleRate, f0 = Math.max(30, Math.min(3600, freq));
-        const { bright, damping, position, inharm, symp, mallet } = params;
+        const { bright, damping, position, inharm, mallet } = params;
         const dampMix = (1 - bright) * 0.46, P_raw = sr / f0, P = Math.max(4, P_raw - dampMix);
         const ringLen = Math.ceil(P) + 4, totalSamples = Math.max(ringLen + 64, Math.floor(sr * durationSec));
         const out = new Float32Array(totalSamples), ring = new Float32Array(ringLen), raw = new Float32Array(ringLen);
@@ -2521,22 +2494,26 @@ registerProcessor("pcm-tap-processor", PcmTapProcessor);
           try { fadeOutParam(old.env.gain, tSafe, 0.012, 0); old.stopNodes(tSafe + 0.095); } catch (e) {}
         }
 
-        const structure = getEffectiveParam("structure"), bright = getEffectiveParam("bright");
+        const bright = getEffectiveParam("bright");
         const damping = getEffectiveParam("damping"), position = getEffectiveParam("position");
         const inharm = getEffectiveParam("inharm"), stringMix = getEffectiveParam("stringMix");
         const symp = getEffectiveParam("symp"), mallet = getEffectiveParam("mallet");
-        const noiseTail = getEffectiveParam("noiseTail"), subBody = getEffectiveParam("subBody");
-        const atk = Math.max(0.006, 0.005 + Math.pow(getEffectiveParam("attack"), 2) * 0.42);
-        const rel = 0.09 + Math.pow(getEffectiveParam("decay"), 1.8) * 1.9;
-        const holdDur = Math.max(atk + 0.004, gateDur * 0.65);
-        const totalDur = Math.min(2.5, Math.max(holdDur + 0.18, holdDur + rel * 1.25));
+        const A = getAttackSec(getEffectiveParam("attack"));
+        const D = getDecaySec(getEffectiveParam("decay"));
+        const S = Math.max(0.001, getEffectiveParam("sustain"));
+        const R = getReleaseSec(getEffectiveParam("release"));
+
+        const atkEnd = tSafe + Math.min(A, gateDur * 0.72);
+        const holdDur = Math.max(A + 0.006, gateDur * 0.65);
+        const totalDur = Math.min(2.6, Math.max(holdDur + 0.18, holdDur + R * 1.35));
         const endTime = tSafe + totalDur;
 
         const voiceEnv = ctx.createGain();
         voiceEnv.gain.setValueAtTime(0, tSafe);
         scheduleParamEnv(voiceEnv.gain, tSafe, [
-          { t: tSafe, target: 1.0, tau: Math.max(0.0055, atk * 0.35) },
-          { t: tSafe + holdDur, target: 0, tau: Math.max(0.03, rel * 0.40) },
+          { t: tSafe, target: 1.0, tau: Math.max(0.0055, A * 0.35) },
+          { t: atkEnd, target: S, tau: Math.max(0.015, D * 0.36) },
+          { t: Math.max(tSafe + holdDur, atkEnd + 0.004), target: 0, tau: Math.max(0.025, R * 0.40) },
           { t: Math.max(tSafe + holdDur + 0.01, endTime - 0.04), target: 0, tau: 0.008 }
         ]);
         voiceEnv.connect(a.woodBody);
@@ -2607,15 +2584,6 @@ registerProcessor("pcm-tap-processor", PcmTapProcessor);
           osc2Saw, osc2Sqr, g2Saw, g2Sqr, g2Master,
           osc3, g3Master, gNoise, driveGain, filter1, filter2, filtEnvSrc, resComp, vca
         };
-      }
-
-      function buildGranularEngine(dest) {
-        const grainBus = ctx.createGain(); grainBus.gain.value = 1.85;
-        const grainSat = ctx.createWaveShaper(); grainSat.curve = makeSoftClipCurve(1.25, 513); grainSat.oversample = "2x";
-        const filter = ctx.createBiquadFilter(); filter.type = "lowpass"; filter.frequency.value = 6000;
-        const vca = ctx.createGain(); vca.gain.value = 0;
-        grainBus.connect(grainSat); grainSat.connect(filter); filter.connect(vca); vca.connect(dest);
-        engAudio.granular = { grainBus, grainSat, filter, vca };
       }
 
       function buildWtPeriodicWaves() {
@@ -2734,7 +2702,7 @@ registerProcessor("pcm-tap-processor", PcmTapProcessor);
           : 0;
         const pos = Math.max(0, Math.min(1, basePos + envOffset));
 
-        let weights = [0, 0, 0, 0, 0, 0, 0, 0];
+        const weights = [0, 0, 0, 0, 0, 0, 0, 0];
         let tau = 0.008;
 
         if (curve < 0.34) {
@@ -2833,9 +2801,6 @@ registerProcessor("pcm-tap-processor", PcmTapProcessor);
           a.filter1.frequency.setTargetAtTime(cutoff, t, tc); a.filter2.frequency.setTargetAtTime(cutoff, t, tc);
           a.filter2.Q.setTargetAtTime(reso, t, tc); a.filter1.Q.setTargetAtTime(0.7 + reso * 0.12, t, tc);
           a.resComp.gain.setTargetAtTime(1.0 / (1 + reso * 0.08), t, tc);
-        } else if (state.engineId === "granular") {
-          a.filter.frequency.setTargetAtTime(getCutoffHz(getEffectiveParam("cutoff")), t, tc);
-          a.filter.Q.setTargetAtTime(0.7 + getEffectiveParam("resonance") * 7.8, t, tc);
         } else if (state.engineId === "wtdrums") {
           const baseHz = getWtBaseHz(getEffectiveParam("basePitch"));
           const track = getEffectiveParam("pitchTrack");
@@ -2868,6 +2833,11 @@ registerProcessor("pcm-tap-processor", PcmTapProcessor);
         recordFreqChange(freq, tSafe);
         const gateLen = gateDurOverride ?? (stepDur * 0.68);
 
+        const A = getAttackSec(getEffectiveParam("attack"));
+        const D = getDecaySec(getEffectiveParam("decay"));
+        const S_raw = getEffectiveParam("sustain");
+        const R = getReleaseSec(getEffectiveParam("release"));
+
         if (state.engineId === "hybrid") {
           const fmRatio = getRatioVal(getEffectiveParam("fmRatio"), RATIO_STOPS), fmIndex = getEffectiveParam("fmIndex");
           a.carrier.frequency.setTargetAtTime(freq, tSafe, 0.008);
@@ -2877,12 +2847,12 @@ registerProcessor("pcm-tap-processor", PcmTapProcessor);
           a.fmGain.gain.setTargetAtTime(freq * Math.pow(fmIndex, 1.45) * 2.2, tSafe, 0.008);
           a.ringOsc.frequency.setTargetAtTime(freq * 0.502, tSafe, 0.008);
 
-          const A = getAttackSec(getEffectiveParam("attack")), D = getDecaySec(getEffectiveParam("decay")), S = Math.max(0.001, getEffectiveParam("sustain") * 0.68);
+          const S = Math.max(0.001, S_raw * 0.72);
           const atkEnd = tSafe + Math.min(A, gateLen * 0.78), relStart = Math.max(tSafe + gateLen, atkEnd + 0.004);
           scheduleParamEnv(a.vca.gain, tSafe, [
             { t: tSafe, target: 0.78, tau: Math.max(0.006, A * 0.36) },
             { t: atkEnd, target: S, tau: Math.max(0.014, D * 0.35) },
-            { t: relStart, target: 0, tau: 0.035 + D * 0.18 }
+            { t: relStart, target: 0, tau: Math.max(0.012, R * 0.36) }
           ]);
         } else if (state.engineId === "buchla") {
           const modRat = getRatioVal(getEffectiveParam("modRatio"), BUCHLA_RATIOS), modDep = getEffectiveParam("modDepth"), glide = getGlideSec(getEffectiveParam("glide"));
@@ -2891,19 +2861,19 @@ registerProcessor("pcm-tap-processor", PcmTapProcessor);
           a.modGain.gain.setTargetAtTime(freq * Math.pow(modDep, 1.4) * 2.1, tSafe, 0.008);
 
           const strike = getEffectiveParam("strike"), baseCut = getCutoffHz(getEffectiveParam("cutoff"));
-          const lpgDecay = 0.05 + Math.pow(getEffectiveParam("decay"), 1.8) * 1.55, hold = getEffectiveParam("sustain") * 0.65;
-          const atk = 0.012 + (1 - strike) * 0.045, lpgGate = gateLen * 0.86;
-          const peakOffset = Math.max(0, Math.min(8800, baseCut * (0.55 + strike * 1.15))), holdOffset = Math.max(0, baseCut * (0.04 + hold * 0.32));
+          const atk = Math.max(0.008, A * 0.75 + (1 - strike) * 0.032), lpgGate = gateLen * 0.86;
+          const peakOffset = Math.max(0, Math.min(8800, baseCut * (0.55 + strike * 1.15))), holdOffset = Math.max(0, baseCut * (0.04 + S_raw * 0.34));
+          const atkEnd = tSafe + Math.min(atk, lpgGate * 0.78), relStart = Math.max(tSafe + lpgGate, atkEnd + 0.004);
 
           scheduleParamEnv(a.lpgEnvSrc.offset, tSafe, [
-            { t: tSafe, target: peakOffset, tau: Math.max(0.006, atk * 0.40) },
-            { t: tSafe + atk, target: holdOffset, tau: Math.max(0.02, lpgDecay * 0.30) },
-            { t: Math.max(tSafe + lpgGate, tSafe + atk + 0.004), target: 0, tau: Math.max(0.03, lpgDecay * 0.42) }
+            { t: tSafe, target: peakOffset, tau: Math.max(0.006, atk * 0.38) },
+            { t: atkEnd, target: holdOffset, tau: Math.max(0.018, D * 0.32) },
+            { t: relStart, target: 0, tau: Math.max(0.020, R * 0.38) }
           ]);
           scheduleParamEnv(a.vca.gain, tSafe, [
-            { t: tSafe, target: 0.80, tau: Math.max(0.006, atk * 0.40) },
-            { t: tSafe + atk, target: Math.max(0.001, hold * 0.56), tau: Math.max(0.02, lpgDecay * 0.28) },
-            { t: Math.max(tSafe + lpgGate, tSafe + atk + 0.004), target: 0, tau: Math.max(0.03, lpgDecay * 0.42) }
+            { t: tSafe, target: 0.80, tau: Math.max(0.006, atk * 0.38) },
+            { t: atkEnd, target: Math.max(0.001, S_raw * 0.58), tau: Math.max(0.018, D * 0.32) },
+            { t: relStart, target: 0, tau: Math.max(0.020, R * 0.38) }
           ]);
         } else if (state.engineId === "rings") {
           spawnRingsVoice(freq, tSafe, gateLen);
@@ -2914,7 +2884,7 @@ registerProcessor("pcm-tap-processor", PcmTapProcessor);
           a.osc2Saw.frequency.setTargetAtTime(freq * Math.pow(2, int2 / 12), tSafe, glide); a.osc2Sqr.frequency.setTargetAtTime(freq * Math.pow(2, int2 / 12), tSafe, glide);
           a.osc3.frequency.setTargetAtTime(freq * Math.pow(2, oct3 / 12), tSafe, glide);
 
-          const A = getAttackSec(getEffectiveParam("attack")), D = getDecaySec(getEffectiveParam("decay")), S = Math.max(0.001, getEffectiveParam("sustain") * 0.74);
+          const S = Math.max(0.001, S_raw * 0.74);
           const filtD = getDecaySec(getEffectiveParam("filtDecay")), envOffsetPeak = Math.min(9000, getEffectiveParam("envAmt") * 7200);
           const atkEnd = tSafe + Math.min(A, gateLen * 0.78), relStart = Math.max(tSafe + gateLen, atkEnd + 0.004);
 
@@ -2925,16 +2895,7 @@ registerProcessor("pcm-tap-processor", PcmTapProcessor);
           scheduleParamEnv(a.vca.gain, tSafe, [
             { t: tSafe, target: 0.85, tau: Math.max(0.006, A * 0.36) },
             { t: atkEnd, target: S, tau: Math.max(0.014, D * 0.35) },
-            { t: relStart, target: 0, tau: 0.035 + D * 0.20 }
-          ]);
-        } else if (state.engineId === "granular") {
-          const A = getAttackSec(getEffectiveParam("attack")), D = getDecaySec(getEffectiveParam("decay"));
-          const S = Math.max(0.001, getEffectiveParam("sustain") * 0.88), granGate = Math.max(0.02, gateLen * 1.15);
-          const atkEnd = tSafe + Math.min(A, granGate * 0.75), relStart = Math.max(tSafe + granGate, atkEnd + 0.004);
-          scheduleParamEnv(a.vca.gain, tSafe, [
-            { t: tSafe, target: 1.0, tau: Math.max(0.006, A * 0.38) },
-            { t: atkEnd, target: S, tau: Math.max(0.015, D * 0.4) },
-            { t: relStart, target: 0, tau: 0.045 + D * 0.25 }
+            { t: relStart, target: 0, tau: Math.max(0.015, R * 0.38) }
           ]);
         } else if (state.engineId === "wtdrums") {
           scheduleParamEnv(a.vca.gain, tSafe, [{ t: tSafe, target: 1.0, tau: 0.006 }]);
@@ -2962,10 +2923,13 @@ registerProcessor("pcm-tap-processor", PcmTapProcessor);
             { t: tSafe + 0.008, target: 0, tau: Math.max(0.008, pDec * 0.40) }
           ]);
 
-          const bodyDec = getWtBodyDecSec(getEffectiveParam("decay"));
+          const wtAtk = Math.max(0.0055, A * 0.42);
+          const wtAtkEnd = tSafe + Math.min(A + 0.008, gateLen * 0.72);
+          const wtRelStart = Math.max(tSafe + gateLen, wtAtkEnd + 0.004);
           scheduleParamEnv(a.bodyVca.gain, tSafe, [
-            { t: tSafe, target: 0.90, tau: 0.0055 },
-            { t: tSafe + 0.010, target: 0, tau: Math.max(0.012, bodyDec * 0.32) }
+            { t: tSafe, target: 0.90, tau: wtAtk },
+            { t: wtAtkEnd, target: Math.max(0, S_raw * 0.85), tau: Math.max(0.012, D * 0.32) },
+            { t: wtRelStart, target: 0, tau: Math.max(0.012, R * 0.34) }
           ]);
 
           const noiseMix = getEffectiveParam("noiseMix");
@@ -2977,84 +2941,6 @@ registerProcessor("pcm-tap-processor", PcmTapProcessor);
 
           wtEnvState = { trigTime: tSafe, dur: pDec, offset: (getEffectiveParam("wtEnv") - 0.5) * 1.4 };
           applyWtDrumsMorph(tSafe);
-        }
-      }
-
-      /* --- GRANULAR CLOUD SCHEDULER --- */
-      let nextGrainTime = 0;
-      function tickGranularGrains() {
-        const a = engAudio.granular;
-        if (!ctx || !state.running || state.engineId !== "granular" || !a || !granularBuffer || isMicSampling) return;
-        if (granularBuffer._pendingChannels) granularBuffer = materializePendingBuffer(granularBuffer);
-        const pos = getEffectiveParam("pos"), span = 0.04 + getEffectiveParam("span") * 0.96;
-        const grainDur = 0.028 + getEffectiveParam("grainSize") * 0.35, density = 3 + getEffectiveParam("density") * 28;
-        const shape = getEffectiveParam("shape"), pitchSt = (getEffectiveParam("pitch") - 0.5) * 24;
-        const pitchTrack = getEffectiveParam("pitchTrack"), spray = getEffectiveParam("spray");
-        const detune = getEffectiveParam("detune"), shimmer = getEffectiveParam("shimmer"), refFreq = getFreqAtTime(ctx.currentTime);
-        const period = 1 / density;
-        if (nextGrainTime < ctx.currentTime + 0.022) nextGrainTime = ctx.currentTime + 0.025;
-
-        while (nextGrainTime < ctx.currentTime + 0.11) {
-          const bufDur = granularBuffer.duration, jitter = (Math.random() - 0.5) * spray * 0.26;
-          const normStart = ((pos + Math.random() * span + jitter) % 1 + 1) % 1;
-          const rawOffset = normStart * Math.max(0.04, bufDur - 0.05);
-          const rate = Math.max(0.25, Math.min(3.0, (1 + (refFreq / 130.81 - 1) * pitchTrack) * Math.pow(2, pitchSt / 12) * (Math.random() < shimmer * 0.55 ? 2.0 : 1.0) * (1 + (Math.random() - 0.5) * detune * 0.14)));
-
-          const safeOffset = Math.min(rawOffset, Math.max(0, bufDur - 0.045));
-          const maxPlayableDur = Math.max(0.014, (bufDur - safeOffset - 0.008) / rate);
-          const playDur = Math.min(grainDur, maxPlayableDur);
-
-          const src = ctx.createBufferSource(); src.buffer = granularBuffer; src.playbackRate.value = rate;
-          const g = ctx.createGain(), amp = Math.min(0.68, 0.88 / Math.sqrt(Math.max(1, density * playDur)));
-          const t0 = nextGrainTime;
-          const atkTime = Math.max(0.007, playDur * (0.22 + shape * 0.28));
-          const relTime = Math.max(0.007, playDur - atkTime);
-          const envTotal = atkTime + relTime;
-
-          g.gain.setValueAtTime(0, t0);
-          g.gain.linearRampToValueAtTime(amp, t0 + atkTime);
-          g.gain.linearRampToValueAtTime(0, t0 + envTotal);
-          src.connect(g); g.connect(a.grainBus);
-          src.start(t0, safeOffset, envTotal * rate + 0.015);
-          activeGrainsVis.push({ norm: normStart, born: performance.now(), dur: envTotal * 1000 });
-          if (activeGrainsVis.length > 32) activeGrainsVis.shift();
-          nextGrainTime += period * (0.75 + Math.random() * 0.5);
-        }
-      }
-
-      async function sampleMicOneBar() {
-        if (isMicSampling) return;
-        if (!ctx) initAudio();
-        await ensureAudioResumed();
-        const statusEl = document.getElementById("granStatus"), micBtn = document.getElementById("micSampleBtn");
-        if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) { statusEl.textContent = "no mic api"; return; }
-        try {
-          const stream = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: false, noiseSuppression: false, autoGainControl: false } });
-          isMicSampling = true; micSampleProgress = 0; micBtn.classList.add("active"); statusEl.textContent = "sampling 1 bar...";
-          const barSec = Math.max(0.8, Math.min(6.0, (4 * 60) / state.tempo)), targetSamples = Math.floor(ctx.sampleRate * barSec), recorded = new Float32Array(targetSamples);
-          let writePos = 0;
-          const src = ctx.createMediaStreamSource(stream), proc = ctx.createScriptProcessor(2048, 1, 1), silent = ctx.createGain();
-          silent.gain.value = 0; src.connect(proc); proc.connect(silent); silent.connect(ctx.destination);
-          proc.onaudioprocess = (e) => {
-            if (!isMicSampling) return;
-            const input = e.inputBuffer.getChannelData(0), toCopy = Math.min(targetSamples - writePos, input.length);
-            recorded.set(input.subarray(0, toCopy), writePos); writePos += toCopy; micSampleProgress = writePos / targetSamples;
-            if (writePos >= targetSamples) {
-              isMicSampling = false; proc.disconnect(); src.disconnect(); silent.disconnect(); stream.getTracks().forEach(t => t.stop());
-              const filtered = new Float32Array(targetSamples); let prevIn = 0, prevOut = 0, sumSq = 0;
-              for (let i = 0; i < targetSamples; i++) {
-                const x = recorded[i], y = x - prevIn + 0.995 * prevOut; prevIn = x; prevOut = y; filtered[i] = y; sumSq += y * y;
-              }
-              const normGain = Math.min(28, Math.max(1.2, 0.26 / Math.max(0.004, Math.sqrt(sumSq / targetSamples))));
-              const buf = ctx.createBuffer(1, targetSamples, ctx.sampleRate), out = buf.getChannelData(0), fadeSamples = Math.min(targetSamples >> 2, 360);
-              for (let i = 0; i < targetSamples; i++) out[i] = Math.tanh(filtered[i] * normGain) * 0.92 * Math.min(1, i / fadeSamples, (targetSamples - 1 - i) / fadeSamples);
-              granularBuffer = buf; computePeaks(buf); saveBufferToIDB("granular", buf);
-              micBtn.classList.remove("active"); statusEl.textContent = `1-bar · ${barSec.toFixed(2)}s`;
-            }
-          };
-        } catch (err) {
-          isMicSampling = false; micBtn.classList.remove("active"); statusEl.textContent = "mic denied";
-          setTimeout(() => { statusEl.textContent = "1-bar buffer"; }, 1800);
         }
       }
 
@@ -3372,7 +3258,7 @@ registerProcessor("pcm-tap-processor", PcmTapProcessor);
         if (!state.running || !ctx || ctx.state !== "running") return;
         const now = ctx.currentTime;
         if (now - masterNextTime > 0.25 || now - tmNextTime > 0.25) {
-          masterNextTime = now + 0.04; tmNextTime = now + 0.04; nextGrainTime = now + 0.04;
+          masterNextTime = now + 0.04; tmNextTime = now + 0.04;
         }
         const lookahead = 0.12, masterStepDur = 60 / state.tempo / 4, baseTmDur = masterStepDur / state.tmRate;
         let guard = 0;
@@ -3389,7 +3275,6 @@ registerProcessor("pcm-tap-processor", PcmTapProcessor);
             state.currentStep = (state.currentStep + 1) % 64;
           }
         }
-        tickGranularGrains();
       }
 
       function silenceActiveOutputs() {
@@ -3424,7 +3309,7 @@ registerProcessor("pcm-tap-processor", PcmTapProcessor);
         freqTimeline = [{ time: ctx.currentTime, freq: lastNoteFreq }];
         const startT = ctx.currentTime + 0.06;
         transportRunStartAudioTime = startT;
-        masterNextTime = startT; tmNextTime = startT; nextGrainTime = startT;
+        masterNextTime = startT; tmNextTime = startT;
         syncAllMixerChannels(ctx.currentTime + 0.014);
 
         if (wasPaused) {
@@ -3509,7 +3394,7 @@ registerProcessor("pcm-tap-processor", PcmTapProcessor);
           stopAllTracks(tNow);
           const startT = tNow + 0.04;
           transportRunStartAudioTime = startT;
-          masterNextTime = startT; tmNextTime = startT; nextGrainTime = startT;
+          masterNextTime = startT; tmNextTime = startT;
         } else {
           state.paused = false;
           clearMatrixPlayhead();
@@ -3523,7 +3408,7 @@ registerProcessor("pcm-tap-processor", PcmTapProcessor);
       }
 
       /* =========================================================
-         5. ANIMATION LOOP, THROTTLED LFOs & BROKEN FX
+         5. ANIMATION LOOP, FULL-RANGE LFOs & SMOOTH RANDOM
       ========================================================= */
       let lastFrameTime = performance.now(), lastGateMatrixDraw = 0, lastLfoDispatch = 0;
       let lastMixPosStr = "", lastCapQuickStr = "", lastCapQuickClass = "";
@@ -3622,6 +3507,21 @@ registerProcessor("pcm-tap-processor", PcmTapProcessor);
             if (cycle !== mod.lastCycle) { mod.lastCycle = cycle; mod.shVal = Math.random() * 2 - 1; }
             return mod.shVal;
           }
+          case "S.RND": {
+            const cycle = Math.floor(phase), frac = phase - cycle;
+            if (mod.srPrev === undefined || mod.srNext === undefined) {
+              mod.srPrev = Math.random() * 2 - 1;
+              mod.srNext = Math.random() * 2 - 1;
+              mod.lastCycle = cycle;
+            }
+            if (cycle !== mod.lastCycle) {
+              mod.srPrev = mod.srNext;
+              mod.srNext = Math.random() * 2 - 1;
+              mod.lastCycle = cycle;
+            }
+            const smooth = frac * frac * (3 - 2 * frac);
+            return mod.srPrev + (mod.srNext - mod.srPrev) * smooth;
+          }
           default: return 0;
         }
       }
@@ -3632,6 +3532,7 @@ registerProcessor("pcm-tap-processor", PcmTapProcessor);
 
         const eng = getCurrentEngine();
         state.modOffsets = { gateDensity: 0 };
+        ADSR_DEFS.forEach(ad => { state.modOffsets[ad.id] = 0; });
         eng.params.forEach(p => { state.modOffsets[p.id] = 0; });
         ARP_PARAMS.forEach(p => { state.modOffsets[`arp:${p.id}`] = 0; });
 
@@ -3648,7 +3549,7 @@ registerProcessor("pcm-tap-processor", PcmTapProcessor);
             led.style.opacity = active ? (0.18 + (lfoVal * 0.5 + 0.5) * 0.82).toFixed(2) : "0.14";
           }
           if (mod.target !== "none" && Math.abs(mod.amount) > 0.005) {
-            state.modOffsets[mod.target] = (state.modOffsets[mod.target] || 0) + lfoVal * mod.amount * 0.65;
+            state.modOffsets[mod.target] = (state.modOffsets[mod.target] || 0) + lfoVal * mod.amount;
           }
         });
 
@@ -3700,6 +3601,14 @@ registerProcessor("pcm-tap-processor", PcmTapProcessor);
         });
         if (anyArpPatternMod && now - lastGateMatrixDraw > 75) { lastGateMatrixDraw = now; renderMatrix(); }
 
+        ADSR_DEFS.forEach(ad => {
+          const dot = document.getElementById(`mod-dot-${ad.id}`);
+          if (!dot) return;
+          const offset = state.modOffsets[ad.id] || 0;
+          if (Math.abs(offset) > 0.005) { dot.style.left = `${Math.max(0, Math.min(1, eng.adsr[ad.id] + offset)) * 100}%`; dot.style.opacity = "0.95"; }
+          else dot.style.opacity = "0";
+        });
+
         eng.params.forEach(p => {
           const dot = document.getElementById(`mod-dot-${p.id}`);
           if (!dot) return;
@@ -3709,85 +3618,510 @@ registerProcessor("pcm-tap-processor", PcmTapProcessor);
         });
 
         updateTransportReadouts();
-        if (state.engineId === "granular" && state.page === 1) drawGranularCanvas(now);
         if (recPhase !== "idle" || state.page === 3) drawRecCanvas(now);
 
         requestAnimationFrame(animLoop);
       }
 
       /* =========================================================
-         6. GRANULAR & RECORDER CANVAS RENDERING
+         6. 3D DIETER RAMS RADIO VIDEO RENDERER (MP4 RECORDER)
       ========================================================= */
-      function drawGranularCanvas(now) {
-        const canvas = document.getElementById("granularWave");
-        if (!canvas) return;
-        const dpr = Math.min(2, window.devicePixelRatio || 1), w = canvas.clientWidth, h = canvas.clientHeight;
-        if (!w || !h) return;
-        if (canvas.width !== w * dpr || canvas.height !== h * dpr) { canvas.width = w * dpr; canvas.height = h * dpr; }
-        const g = canvas.getContext("2d");
-        g.setTransform(dpr, 0, 0, dpr, 0, 0);
-        g.fillStyle = "#f6f4ee";
-        g.fillRect(0, 0, w, h);
+      const waveData = new Uint8Array(256);
+      const freqData = new Uint8Array(256);
+      const eqPeaks = new Float32Array(14);
+      const radioFrontCanvas = document.createElement("canvas");
+      radioFrontCanvas.width = 540;
+      radioFrontCanvas.height = 260;
+      const radioFrontCtx = radioFrontCanvas.getContext("2d");
 
-        const pos = getEffectiveParam("pos"), span = 0.04 + getEffectiveParam("span") * 0.96, x1 = pos * w, x2 = (pos + span) * w;
-        g.fillStyle = "rgba(31, 31, 28, 0.08)";
-        if (x2 <= w) g.fillRect(x1, 0, x2 - x1, h);
-        else { g.fillRect(x1, 0, w - x1, h); g.fillRect(0, 0, x2 - w, h); }
-
-        const bins = granularPeaks.length, mid = h / 2;
-        g.fillStyle = "#1f1f1c";
-        for (let i = 0; i < bins; i++) {
-          const amp = Math.max(1, granularPeaks[i] * (h * 0.44));
-          g.fillRect((i / bins) * w, mid - amp, Math.max(1, w / bins - 0.8), amp * 2);
-        }
-        g.fillStyle = "#d03e26";
-        g.fillRect(x1, 0, 1.5, h);
-        activeGrainsVis = activeGrainsVis.filter(gr => now - gr.born < gr.dur);
-        g.fillStyle = "rgba(208, 62, 38, 0.72)";
-        activeGrainsVis.forEach(gr => g.fillRect(gr.norm * w, 3, 1.5, h - 6));
-        if (isMicSampling) { g.fillStyle = "rgba(208, 62, 38, 0.22)"; g.fillRect(0, 0, micSampleProgress * w, h); }
+      function project3D(x, y, z, yaw, pitch, cx, cy, fov, dist) {
+        const cosY = Math.cos(yaw), sinY = Math.sin(yaw);
+        const cosP = Math.cos(pitch), sinP = Math.sin(pitch);
+        const x1 = x * cosY + z * sinY;
+        const z1 = -x * sinY + z * cosY;
+        const y2 = y * cosP + z1 * sinP;
+        const z2 = -y * sinP + z1 * cosP;
+        const s = fov / (dist + z2);
+        return { x: cx + x1 * s, y: cy - y2 * s, s, z: z2 };
       }
 
-      const waveData = new Uint8Array(256);
-      function drawRecCanvas(now) {
-        const canvas = document.getElementById("recCanvas");
-        if (!canvas) return;
-        const g = canvas.getContext("2d"), w = canvas.width, h = canvas.height;
-        g.fillStyle = "#f5f3ed"; g.fillRect(0, 0, w, h);
-        g.strokeStyle = "#d3cfc4"; g.lineWidth = 1; g.beginPath(); g.moveTo(0, h / 2); g.lineTo(w, h / 2); g.stroke();
+      function fillQuad(g, pts, style) {
+        g.fillStyle = style;
+        g.beginPath();
+        g.moveTo(pts[0].x, pts[0].y);
+        for (let i = 1; i < pts.length; i++) g.lineTo(pts[i].x, pts[i].y);
+        g.closePath();
+        g.fill();
+      }
 
-        if (master && master.analyser) {
-          master.analyser.getByteTimeDomainData(waveData);
-          g.strokeStyle = "#1f1f1c"; g.lineWidth = 2.5; g.beginPath();
-          for (let i = 0; i < waveData.length; i++) {
-            const x = (i / (waveData.length - 1)) * w, y = ((waveData[i] - 128) / 128) * (h * 0.38) + h / 2;
-            if (i === 0) g.moveTo(x, y); else g.lineTo(x, y);
+      function strokeQuad(g, pts, style, lw = 1) {
+        g.strokeStyle = style;
+        g.lineWidth = lw;
+        g.beginPath();
+        g.moveTo(pts[0].x, pts[0].y);
+        for (let i = 1; i < pts.length; i++) g.lineTo(pts[i].x, pts[i].y);
+        g.closePath();
+        g.stroke();
+      }
+
+      function drawRoundedRect(g, x, y, w, h, r) {
+        const rad = Math.min(r, w * 0.5, h * 0.5);
+        g.beginPath();
+        g.moveTo(x + rad, y);
+        g.lineTo(x + w - rad, y);
+        g.quadraticCurveTo(x + w, y, x + w, y + rad);
+        g.lineTo(x + w, y + h - rad);
+        g.quadraticCurveTo(x + w, y + h, x + w - rad, y + h);
+        g.lineTo(x + rad, y + h);
+        g.quadraticCurveTo(x, y + h, x, y + h - rad);
+        g.lineTo(x, y + rad);
+        g.quadraticCurveTo(x, y, x + rad, y);
+        g.closePath();
+      }
+
+      function drawRamsFaceplate(now, subEnergy) {
+        const g = radioFrontCtx, W = 540, H = 260;
+
+        // Brushed warm Dieter Rams aluminum/stone faceplate
+        const fpGrad = g.createLinearGradient(0, 0, 0, H);
+        fpGrad.addColorStop(0, "#f5f3ec");
+        fpGrad.addColorStop(0.5, "#ece9e0");
+        fpGrad.addColorStop(1, "#dfdcd2");
+        g.fillStyle = fpGrad;
+        g.fillRect(0, 0, W, H);
+
+        // Outer chamfer bezel
+        g.strokeStyle = "#fffdf8";
+        g.lineWidth = 2;
+        g.strokeRect(3, 3, W - 6, H - 6);
+        g.strokeStyle = "#8d897e";
+        g.lineWidth = 1.5;
+        g.strokeRect(1, 1, W - 2, H - 2);
+
+        // Recessed inner technical hairline border
+        g.strokeStyle = "#c8c4b8";
+        g.lineWidth = 1;
+        g.strokeRect(12, 12, W - 24, H - 24);
+
+        // 1. LEFT: PERFORATED SPEAKER GRILLE (Braun SK4 / RT20 style)
+        drawRoundedRect(g, 22, 22, 202, 184, 6);
+        g.fillStyle = "#e2dfd5";
+        g.fill();
+        g.strokeStyle = "#b5b1a5";
+        g.lineWidth = 1.2;
+        g.stroke();
+
+        // Subtle inner speaker cone pulse
+        const coneX = 123, coneY = 114, coneR = 68 + subEnergy * 5;
+        g.fillStyle = `rgba(31, 31, 28, ${(0.05 + subEnergy * 0.08).toFixed(3)})`;
+        g.beginPath();
+        g.arc(coneX, coneY, coneR, 0, Math.PI * 2);
+        g.fill();
+
+        // Precision circular perforation grid
+        const cols = 15, rows = 13;
+        const gx0 = 34, gy0 = 34, dx = 12.6, dy = 13.0;
+        for (let r = 0; r < rows; r++) {
+          for (let c = 0; c < cols; c++) {
+            const px = gx0 + c * dx, py = gy0 + r * dy;
+            const distC = Math.hypot(px - coneX, py - coneY);
+            const dotR = distC < 74 ? 2.55 + subEnergy * 0.45 : 2.35;
+            g.fillStyle = distC < 74 ? "#1d1d1a" : "#3a3934";
+            g.beginPath();
+            g.arc(px, py, dotR, 0, Math.PI * 2);
+            g.fill();
           }
+        }
+
+        // 2. RIGHT TOP: BACKLIT GRAPHIC EQUALIZER DISPLAY
+        drawRoundedRect(g, 240, 22, 278, 86, 5);
+        g.fillStyle = "#1b1b18";
+        g.fill();
+        g.strokeStyle = "#7a776d";
+        g.lineWidth = 1.5;
+        g.stroke();
+
+        // Subtle inner glass reflection
+        const eqGloss = g.createLinearGradient(240, 22, 240, 60);
+        eqGloss.addColorStop(0, "rgba(255, 253, 245, 0.08)");
+        eqGloss.addColorStop(1, "rgba(255, 253, 245, 0)");
+        g.fillStyle = eqGloss;
+        g.fillRect(242, 24, 274, 34);
+
+        // EQ dB grid lines
+        g.strokeStyle = "rgba(245, 243, 237, 0.12)";
+        g.lineWidth = 1;
+        for (let l = 1; l <= 3; l++) {
+          const ly = 26 + l * 19;
+          g.beginPath(); g.moveTo(248, ly); g.lineTo(510, ly); g.stroke();
+        }
+
+        // 14 Logarithmic Frequency Bands
+        const bands = 14, segs = 10, eqX = 250, eqY = 30, eqW = 258, eqH = 70;
+        const barSlot = eqW / bands, barW = barSlot - 4;
+        const segH = (eqH - (segs - 1) * 1.8) / segs;
+
+        for (let b = 0; b < bands; b++) {
+          const binStart = Math.floor(Math.pow(b / bands, 1.65) * 135) + 1;
+          const binEnd = Math.max(binStart + 1, Math.floor(Math.pow((b + 1) / bands, 1.65) * 145) + 2);
+          let sum = 0;
+          for (let k = binStart; k < binEnd && k < freqData.length; k++) sum += freqData[k];
+          const val = Math.min(1, (sum / ((binEnd - binStart) * 255)) * 1.38);
+
+          if (val > eqPeaks[b]) eqPeaks[b] = val;
+          else eqPeaks[b] = Math.max(0, eqPeaks[b] - 0.014);
+
+          const activeSegs = Math.round(val * segs);
+          const bx = eqX + b * barSlot;
+          for (let s = 0; s < segs; s++) {
+            const sy = eqY + eqH - (s + 1) * segH - s * 1.8;
+            if (s < activeSegs) {
+              g.fillStyle = s >= 8 ? "#d03e26" : (s >= 6 ? "#e9d4b2" : "#f5f3ed");
+            } else {
+              g.fillStyle = "rgba(245, 243, 237, 0.09)";
+            }
+            g.fillRect(bx, sy, barW, segH);
+          }
+
+          if (eqPeaks[b] > 0.05) {
+            const pkSeg = Math.min(segs - 1, Math.floor(eqPeaks[b] * segs));
+            const py = eqY + eqH - (pkSeg + 1) * segH - pkSeg * 1.8;
+            g.fillStyle = pkSeg >= 8 ? "#d03e26" : "#f5f3ed";
+            g.fillRect(bx, py, barW, 2);
+          }
+        }
+
+        // 3. RIGHT MIDDLE-LEFT: MINI OSCILLOSCOPE WINDOW
+        drawRoundedRect(g, 240, 118, 122, 88, 5);
+        g.fillStyle = "#171714";
+        g.fill();
+        g.strokeStyle = "#7a776d";
+        g.lineWidth = 1.4;
+        g.stroke();
+
+        // CRT Reticle Crosshairs
+        g.strokeStyle = "rgba(245, 243, 237, 0.14)";
+        g.lineWidth = 1;
+        g.beginPath();
+        g.moveTo(246, 162); g.lineTo(356, 162);
+        g.moveTo(301, 124); g.lineTo(301, 200);
+        g.stroke();
+
+        // Live Oscilloscope Waveform inside mini window
+        g.save();
+        drawRoundedRect(g, 242, 120, 118, 84, 4);
+        g.clip();
+        g.strokeStyle = "#f5f3ed";
+        g.lineWidth = 2.0;
+        g.beginPath();
+        for (let i = 0; i < waveData.length; i += 2) {
+          const wx = 244 + (i / (waveData.length - 1)) * 114;
+          const wy = 162 + ((waveData[i] - 128) / 128) * 34;
+          if (i === 0) g.moveTo(wx, wy); else g.lineTo(wx, wy);
+        }
+        g.stroke();
+
+        g.strokeStyle = "rgba(208, 62, 38, 0.55)";
+        g.lineWidth = 1.0;
+        g.stroke();
+        g.restore();
+
+        // 4. RIGHT MIDDLE-RIGHT: BACKLIT BRAUN TUNING DIAL & TELEMETRY
+        drawRoundedRect(g, 370, 118, 148, 88, 5);
+        g.fillStyle = "#faf7ee";
+        g.fill();
+        g.strokeStyle = "#8d897e";
+        g.lineWidth = 1.3;
+        g.stroke();
+
+        // Scale graduation ticks along top of dial
+        g.strokeStyle = "#3b3a35";
+        g.lineWidth = 1;
+        for (let t = 0; t <= 24; t++) {
+          const tx = 380 + (t / 24) * 128;
+          const th = t % 4 === 0 ? 8 : 4.5;
+          g.beginPath(); g.moveTo(tx, 124); g.lineTo(tx, 124 + th); g.stroke();
+        }
+
+        // Moving red tuning needle (tracks step / cutoff)
+        const needleNorm = state.running
+          ? ((state.currentStep % 16) / 15)
+          : getEffectiveParam("cutoff");
+        const needleX = 380 + needleNorm * 128;
+        g.strokeStyle = "#d03e26";
+        g.lineWidth = 2;
+        g.beginPath();
+        g.moveTo(needleX, 120);
+        g.lineTo(needleX, 150);
+        g.stroke();
+
+        // Crisp lowercase Braun telemetry inside dial
+        const seqTag = state.seqMode === "arp" ? "arp" : "trg";
+        const engName = getCurrentEngine().short.toLowerCase();
+        const rootStr = NOTE_NAMES[state.rootNote || 0].toLowerCase();
+        const loadedCount = tracks.filter(t => t.buffer).length;
+
+        g.fillStyle = "#1f1f1c";
+        g.font = '700 12px "Akzidenz-Grotesk", "Work Sans", sans-serif';
+        g.fillText("artur", 380, 166);
+
+        g.fillStyle = "#63615b";
+        g.font = '600 9.5px "Akzidenz-Grotesk", "Work Sans", sans-serif';
+        g.fillText(`${seqTag} [${rootStr}] · ${engName}`, 380, 181);
+        g.fillText(`${state.tempo} bpm · ${activeNoteLabel.toLowerCase()} · m:${loadedCount}`, 380, 195);
+
+        // Status Pill (REC / ARMED / STANDBY) top right of dial
+        if (recPhase === "armed") {
+          g.fillStyle = "#d03e26";
+          g.font = '700 9px "Akzidenz-Grotesk", "Work Sans", sans-serif';
+          g.textAlign = "right";
+          g.fillText("arm b01", 510, 165);
+          g.textAlign = "left";
+        } else if (recPhase === "recording" || recPhase === "finishing") {
+          const sec = Math.floor((now - recStartTime) / 1000);
+          g.fillStyle = "#d03e26";
+          g.font = '700 9.5px "Akzidenz-Grotesk", "Work Sans", sans-serif';
+          g.textAlign = "right";
+          g.fillText(`● ${String(Math.floor(sec / 60)).padStart(2, "0")}:${String(sec % 60).padStart(2, "0")}`, 510, 165);
+          g.textAlign = "left";
+        } else {
+          g.fillStyle = "#8d897e";
+          g.font = '600 9px "Akzidenz-Grotesk", "Work Sans", sans-serif';
+          g.textAlign = "right";
+          g.fillText("fm · stereo", 510, 165);
+          g.textAlign = "left";
+        }
+
+        // 5. BOTTOM STRIP: POWER PILOT LED + 16 STEP LEDS + KNOB SEATS
+        // Power LED
+        g.fillStyle = state.running ? "#d03e26" : "#8d897e";
+        g.beginPath(); g.arc(28, 226, 4.2, 0, Math.PI * 2); g.fill();
+        if (state.running) {
+          g.fillStyle = "rgba(208, 62, 38, 0.28)";
+          g.beginPath(); g.arc(28, 226, 8, 0, Math.PI * 2); g.fill();
+        }
+
+        // 16 Step Sequencer LEDs
+        const barStep = state.currentStep % 16;
+        for (let i = 0; i < 16; i++) {
+          const lx = 48 + i * 16.5;
+          const isCur = state.running && i === barStep;
+          g.fillStyle = isCur ? "#d03e26" : "#c8c4b8";
+          g.fillRect(lx, 223, 11, 5);
+        }
+
+        // Capsule Push Buttons (bottom middle-right)
+        for (let b = 0; b < 3; b++) {
+          const bx = 326 + b * 24;
+          drawRoundedRect(g, bx, 219, 18, 13, 6.5);
+          g.fillStyle = (b === 0 && state.running) || (b === 1 && state.masterFxActive) ? "#1f1f1c" : "#f7f5ef";
+          g.fill();
+          g.strokeStyle = "#8d897e";
+          g.lineWidth = 1.2;
           g.stroke();
         }
 
-        g.fillStyle = "#1f1f1c"; g.font = '600 13px "Akzidenz-Grotesk", "Work Sans", "Helvetica Neue", sans-serif';
-        const seqTag = state.seqMode === "arp" ? "arp" : "trg", engName = getCurrentEngine().short.toLowerCase();
-        const rateStr = state.tmRate === 1 ? "" : ` ${state.tmRate === 0.5 ? "1/2x" : "2x"}`;
-        const rootStr = NOTE_NAMES[state.rootNote || 0].toLowerCase();
-        const loadedCount = tracks.filter(t => t.buffer).length, mixStr = loadedCount > 0 ? ` · mix:${loadedCount}` : "";
-        g.fillText(`artur · ${seqTag} [${rootStr}] · ${engName}${rateStr} · ${state.tempo} bpm · ${activeNoteLabel.toLowerCase()}${mixStr}`, 14, 24);
+        // Flat recessed rings under 3D rotary knobs
+        [434, 488].forEach(kx => {
+          g.strokeStyle = "#b5b1a5";
+          g.lineWidth = 1.2;
+          g.beginPath(); g.arc(kx, 226, 17, 0, Math.PI * 2); g.stroke();
+        });
+      }
 
-        if (recPhase === "armed") {
-          g.fillStyle = "#d03e26";
-          g.fillText("◌ armed · b01", w - 118, 24);
-        } else if (recPhase === "recording" || recPhase === "finishing") {
-          const sec = Math.floor((now - recStartTime) / 1000);
-          const bTag = state.running && recTargetBars > 0 ? `b${String(Math.max(1, recUiBar)).padStart(2, "0")} ` : "";
-          g.fillStyle = "#d03e26";
-          g.fillText(`● ${bTag}${String(Math.floor(sec / 60)).padStart(2, "0")}:${String(sec % 60).padStart(2, "0")}`, w - 120, 24);
-        } else { g.fillStyle = "#63615b"; g.fillText("standby", w - 70, 24); }
+      function drawRecCanvas(now) {
+        const canvas = document.getElementById("recCanvas");
+        if (!canvas) return;
+        const g = canvas.getContext("2d"), W = canvas.width, H = canvas.height;
 
-        const barStep = state.currentStep % 16, stepW = (w - 28) / 16;
-        for (let i = 0; i < 16; i++) {
-          g.fillStyle = state.running && i === barStep ? "#d03e26" : "#d3cfc4";
-          g.fillRect(14 + i * stepW, h - 14, stepW - 6, 3);
+        if (master && master.analyser) {
+          master.analyser.getByteTimeDomainData(waveData);
+          master.analyser.getByteFrequencyData(freqData);
+        } else {
+          waveData.fill(128);
+          freqData.fill(0);
         }
+
+        let subSum = 0;
+        for (let i = 0; i < 6; i++) subSum += freqData[i];
+        const subEnergy = Math.min(1, (subSum / (6 * 255)) * 1.25);
+
+        drawRamsFaceplate(now, subEnergy);
+
+        // 1. ARCHITECTURAL STUDIO 3D SPACE BACKDROP
+        const wallGrad = g.createLinearGradient(0, 0, 0, H * 0.68);
+        wallGrad.addColorStop(0, "#edeae1");
+        wallGrad.addColorStop(1, "#dedad0");
+        g.fillStyle = wallGrad;
+        g.fillRect(0, 0, W, H);
+
+        // Studio tabletop / concrete plinth plane
+        const horizonY = H * 0.56;
+        const floorGrad = g.createLinearGradient(0, horizonY, 0, H);
+        floorGrad.addColorStop(0, "#d2cec3");
+        floorGrad.addColorStop(0.25, "#ddd9ce");
+        floorGrad.addColorStop(1, "#ccc7bb");
+        g.fillStyle = floorGrad;
+        g.fillRect(0, horizonY, W, H - horizonY);
+
+        // Subtle architectural wall/plinth seam
+        g.strokeStyle = "rgba(141, 137, 126, 0.35)";
+        g.lineWidth = 1;
+        g.beginPath(); g.moveTo(0, horizonY); g.lineTo(W, horizonY); g.stroke();
+
+        // Faint perspective studio grid lines on plinth
+        g.strokeStyle = "rgba(31, 31, 28, 0.045)";
+        for (let k = -5; k <= 5; k++) {
+          g.beginPath();
+          g.moveTo(W * 0.5 + k * 55, horizonY);
+          g.lineTo(W * 0.5 + k * 175, H);
+          g.stroke();
+        }
+
+        // Soft studio ambient spotlight behind radio
+        const glow = g.createRadialGradient(W * 0.5, H * 0.44, 20, W * 0.5, H * 0.44, W * 0.48);
+        glow.addColorStop(0, "rgba(255, 253, 248, 0.65)");
+        glow.addColorStop(1, "rgba(255, 253, 248, 0)");
+        g.fillStyle = glow;
+        g.fillRect(0, 0, W, H);
+
+        // 2. 3D CAMERA & RADIO DIMENSIONS
+        const tSec = now * 0.001;
+        const yaw = Math.sin(tSec * 0.42) * 0.16;
+        const pitch = 0.11 + Math.cos(tSec * 0.31) * 0.032;
+        const cx = W * 0.5, cy = H * 0.49;
+        const fov = 760 * (1 + subEnergy * 0.012);
+        const dist = 8.4;
+
+        const rW = 4.45, rH = 2.14, rD = 1.48;
+        const hw = rW * 0.5, hh = rH * 0.5, hd = rD * 0.5;
+        const P = (x, y, z) => project3D(x, y, z, yaw, pitch, cx, cy, fov, dist);
+
+        // Projected shadow on tabletop (y = -hh)
+        const shOffset = 0.28 + Math.sin(tSec * 0.42) * 0.08;
+        const shPts = [
+          P(-hw - 0.14 + shOffset, -hh, -hd - 0.08),
+          P(hw + 0.14 + shOffset, -hh, -hd - 0.08),
+          P(hw + 0.32 + shOffset, -hh, hd + 0.38),
+          P(-hw - 0.22 + shOffset, -hh, hd + 0.38)
+        ];
+        fillQuad(g, shPts, "rgba(31, 31, 28, 0.18)");
+
+        const shInner = [
+          P(-hw - 0.04, -hh, -hd - 0.03),
+          P(hw + 0.04, -hh, -hd - 0.03),
+          P(hw + 0.08, -hh, hd + 0.08),
+          P(-hw - 0.08, -hh, hd + 0.08)
+        ];
+        fillQuad(g, shInner, "rgba(31, 31, 28, 0.24)");
+
+        // 3. VISIBLE WALNUT SIDE PANEL
+        if (yaw >= 0) {
+          const sPts = [P(-hw, hh, hd), P(-hw, hh, -hd), P(-hw, -hh, -hd), P(-hw, -hh, hd)];
+          const wGrad = g.createLinearGradient(sPts[0].x, sPts[0].y, sPts[1].x, sPts[2].y);
+          wGrad.addColorStop(0, "#6e4e35");
+          wGrad.addColorStop(0.5, "#825d40");
+          wGrad.addColorStop(1, "#5c3f29");
+          fillQuad(g, sPts, wGrad);
+          // Subtle wood grain lines
+          g.strokeStyle = "rgba(31, 20, 12, 0.20)";
+          g.lineWidth = 1;
+          for (let wg = 1; wg <= 4; wg++) {
+            const fy = -hh + (wg / 5) * rH;
+            const a = P(-hw, fy, hd), b = P(-hw, fy, -hd);
+            g.beginPath(); g.moveTo(a.x, a.y); g.lineTo(b.x, b.y); g.stroke();
+          }
+          strokeQuad(g, sPts, "#4a3220", 1.2);
+        } else {
+          const sPts = [P(hw, hh, -hd), P(hw, hh, hd), P(hw, -hh, hd), P(hw, -hh, -hd)];
+          const wGrad = g.createLinearGradient(sPts[0].x, sPts[0].y, sPts[1].x, sPts[2].y);
+          wGrad.addColorStop(0, "#7b583c");
+          wGrad.addColorStop(0.5, "#694a32");
+          wGrad.addColorStop(1, "#523825");
+          fillQuad(g, sPts, wGrad);
+          g.strokeStyle = "rgba(31, 20, 12, 0.20)";
+          g.lineWidth = 1;
+          for (let wg = 1; wg <= 4; wg++) {
+            const fy = -hh + (wg / 5) * rH;
+            const a = P(hw, fy, -hd), b = P(hw, fy, hd);
+            g.beginPath(); g.moveTo(a.x, a.y); g.lineTo(b.x, b.y); g.stroke();
+          }
+          strokeQuad(g, sPts, "#4a3220", 1.2);
+        }
+
+        // 4. VISIBLE TOP MATTE STONE LID + BRAUN VENTILATION SLOTS
+        const topPts = [P(-hw, hh, hd), P(hw, hh, hd), P(hw, hh, -hd), P(-hw, hh, -hd)];
+        const topGrad = g.createLinearGradient(0, topPts[0].y, 0, topPts[2].y);
+        topGrad.addColorStop(0, "#dfdcd2");
+        topGrad.addColorStop(1, "#f7f5ee");
+        fillQuad(g, topPts, topGrad);
+        strokeQuad(g, topPts, "#a39f94", 1.2);
+
+        // Top perforated vent cluster (Braun SK4 homage)
+        g.fillStyle = "rgba(31, 31, 28, 0.28)";
+        for (let vx = -6; vx <= 6; vx++) {
+          for (let vz = -1; vz <= 1; vz++) {
+            const vp = P(vx * 0.22, hh + 0.002, vz * 0.20 + 0.12);
+            g.beginPath(); g.arc(vp.x, vp.y, 1.4, 0, Math.PI * 2); g.fill();
+          }
+        }
+
+        // 5. FRONT FACEPLATE WITH TRUE 1/Z PERSPECTIVE MAPPING
+        const strips = 24;
+        const fw = radioFrontCanvas.width, fh = radioFrontCanvas.height;
+        for (let i = 0; i < strips; i++) {
+          const u0 = i / strips, u1 = (i + 1) / strips;
+          const x0 = -hw + u0 * rW, x1 = -hw + u1 * rW;
+          const top0 = P(x0, hh, -hd), top1 = P(x1, hh, -hd), bot0 = P(x0, -hh, -hd);
+          const sx0 = u0 * fw, sw = fw / strips;
+          const a = (top1.x - top0.x) / sw, b = (top1.y - top0.y) / sw;
+          const c = (bot0.x - top0.x) / fh, d = (bot0.y - top0.y) / fh;
+          const e = top0.x - a * sx0, f = top0.y - b * sx0;
+          g.save();
+          g.setTransform(a, b, c, d, e, f);
+          g.drawImage(radioFrontCanvas, sx0, 0, sw + 0.8, fh, sx0, 0, sw + 0.8, fh);
+          g.restore();
+        }
+
+        // 6. EXTRUDED 3D ROTARY KNOBS ON TOP OF FACEPLATE
+        const knobSpecs = [
+          { normX: 434 / fw, normY: 226 / fh, angle: -2.2 + getEffectiveParam("cutoff") * 4.4 },
+          { normX: 488 / fw, normY: 226 / fh, angle: -2.2 + (state.masterFxActive ? getFxParam("djFilter") : 0.5) * 4.4 }
+        ];
+        knobSpecs.forEach(kb => {
+          const kx = -hw + kb.normX * rW;
+          const ky = hh - kb.normY * rH;
+          const base = P(kx, ky, -hd);
+          const tip = P(kx, ky, -hd - 0.16);
+          const rPx = 14.5 * (tip.s / 90);
+
+          // Cylindrical side skirt
+          g.fillStyle = "#5c5a53";
+          g.beginPath();
+          g.arc(base.x, base.y, rPx * 1.03, 0, Math.PI * 2);
+          g.fill();
+
+          // Front brushed metal cap
+          const kGrad = g.createLinearGradient(tip.x - rPx, tip.y - rPx, tip.x + rPx, tip.y + rPx);
+          kGrad.addColorStop(0, "#ffffff");
+          kGrad.addColorStop(0.55, "#e6e3da");
+          kGrad.addColorStop(1, "#b8b4a8");
+          g.fillStyle = kGrad;
+          g.beginPath();
+          g.arc(tip.x, tip.y, rPx, 0, Math.PI * 2);
+          g.fill();
+          g.strokeStyle = "#1f1f1c";
+          g.lineWidth = 1.4;
+          g.stroke();
+
+          // Signal Red indicator line on knob
+          g.strokeStyle = "#d03e26";
+          g.lineWidth = 2.2;
+          g.beginPath();
+          g.moveTo(tip.x + Math.sin(kb.angle) * (rPx * 0.25), tip.y - Math.cos(kb.angle) * (rPx * 0.25));
+          g.lineTo(tip.x + Math.sin(kb.angle) * (rPx * 0.85), tip.y - Math.cos(kb.angle) * (rPx * 0.85));
+          g.stroke();
+        });
       }
 
       /* =========================================================
@@ -4132,7 +4466,7 @@ registerProcessor("pcm-tap-processor", PcmTapProcessor);
 
         recChunks = [];
         let mr;
-        try { mr = mime ? new MediaRecorder(stream, { mimeType: mime, videoBitsPerSecond: 1800000 }) : new MediaRecorder(stream); }
+        try { mr = mime ? new MediaRecorder(stream, { mimeType: mime, videoBitsPerSecond: 2400000 }) : new MediaRecorder(stream); }
         catch (e) { mr = new MediaRecorder(stream); }
 
         mr.ondataavailable = e => { if (e.data && e.data.size > 0) recChunks.push(e.data); };
@@ -4290,7 +4624,7 @@ registerProcessor("pcm-tap-processor", PcmTapProcessor);
       /* =========================================================
          8. PRESETS (5 SLOTS)
       ========================================================= */
-      const PRESET_KEY = "minimal_01_05_presets_v3";
+      const PRESET_KEY = "minimal_01_05_presets_v4";
       function loadAllPresets() {
         try {
           const raw = localStorage.getItem(PRESET_KEY);
@@ -4303,7 +4637,12 @@ registerProcessor("pcm-tap-processor", PcmTapProcessor);
 
       function savePreset(slot) {
         const engineParams = {};
-        ENGINE_ORDER.forEach(eid => { engineParams[eid] = {}; ENGINES[eid].params.forEach(p => { engineParams[eid][p.id] = p.val; }); });
+        const engineAdsr = {};
+        ENGINE_ORDER.forEach(eid => {
+          engineParams[eid] = {};
+          ENGINES[eid].params.forEach(p => { engineParams[eid][p.id] = p.val; });
+          engineAdsr[eid] = { ...ENGINES[eid].adsr };
+        });
         const arpParams = {}; ARP_PARAMS.forEach(p => { arpParams[p.id] = p.val; });
         const fxParams = {}; FX_PARAMS.forEach(f => { fxParams[f.id] = f.val; });
         const now = new Date(), seqTag = state.seqMode === "arp" ? "ARP" : "TRG";
@@ -4313,9 +4652,10 @@ registerProcessor("pcm-tap-processor", PcmTapProcessor);
           seqMode: state.seqMode, engineId: state.engineId, tempo: state.tempo, tmRate: state.tmRate,
           drift: state.drift, gateDensity: state.gateDensity, scaleIndex: state.scaleIndex, rootNote: state.rootNote,
           capLen: state.capLen,
+          protectedParams: JSON.parse(JSON.stringify(state.protectedParams)),
           steps: state.steps.map(s => ({ pitch: s.pitch, gateVal: s.gateVal })),
           arp: { dir: state.arp.dir, seedDegrees: [...state.arp.seedDegrees], stepSeeds: state.arp.stepSeeds.map(s => ({ ...s })), params: arpParams },
-          engineParams, fxParams,
+          engineParams, engineAdsr, fxParams,
           mods: state.mods.map(m => ({ wave: m.wave, divIndex: m.divIndex, target: m.target, amount: m.amount }))
         };
         persistPresets(); renderPresets();
@@ -4333,6 +4673,11 @@ registerProcessor("pcm-tap-processor", PcmTapProcessor);
         state.scaleIndex = p.scaleIndex ?? 0;
         state.rootNote = p.rootNote ?? 0;
         if (p.capLen) state.capLen = p.capLen;
+        if (p.protectedParams) {
+          ENGINE_ORDER.forEach(eid => {
+            state.protectedParams[eid] = (p.protectedParams[eid] && typeof p.protectedParams[eid] === "object") ? { ...p.protectedParams[eid] } : {};
+          });
+        }
         if (Array.isArray(p.steps) && p.steps.length === 64) state.steps = p.steps.map(s => ({ pitch: s.pitch, gateVal: s.gateVal }));
         if (p.arp) {
           state.arp.dir = p.arp.dir || "up";
@@ -4346,6 +4691,12 @@ registerProcessor("pcm-tap-processor", PcmTapProcessor);
             ENGINES[eid].params.forEach(param => { if (typeof p.engineParams[eid][param.id] === "number") param.val = p.engineParams[eid][param.id]; });
           });
         }
+        if (p.engineAdsr) {
+          ENGINE_ORDER.forEach(eid => {
+            if (!p.engineAdsr[eid]) return;
+            ADSR_DEFS.forEach(ad => { if (typeof p.engineAdsr[eid][ad.id] === "number") ENGINES[eid].adsr[ad.id] = p.engineAdsr[eid][ad.id]; });
+          });
+        }
         if (p.fxParams) FX_PARAMS.forEach(f => { if (typeof p.fxParams[f.id] === "number") f.val = p.fxParams[f.id]; });
         if (Array.isArray(p.mods) && p.mods.length === 4) {
           p.mods.forEach((m, i) => {
@@ -4354,6 +4705,7 @@ registerProcessor("pcm-tap-processor", PcmTapProcessor);
           });
         }
 
+        protectMode = false;
         document.getElementById("scaleSelect").value = state.scaleIndex;
         document.getElementById("rootKeySelect").value = state.rootNote;
         document.getElementById("engineSelect").value = state.engineId;
@@ -4392,7 +4744,7 @@ registerProcessor("pcm-tap-processor", PcmTapProcessor);
       }
 
       /* =========================================================
-         9. UI RENDERING & PER-TRACK FX MODAL
+         9. UI RENDERING, ADSR + LOCK PROTECTION & TRACK FX MODAL
       ========================================================= */
       let matrixCells = [], matrixBars = [], lastPlayheadIdx = -1;
 
@@ -4489,7 +4841,8 @@ registerProcessor("pcm-tap-processor", PcmTapProcessor);
       function setSeqMode(mode) {
         if ((mode !== "turing" && mode !== "arp") || state.seqMode === mode) return;
         state.seqMode = mode; arpHeldChainRemaining = 0;
-        const validArpIds = new Set(ARP_PARAMS.map(p => `arp:${p.id}`)), validSynthIds = new Set(getCurrentEngine().params.map(p => p.id));
+        const validArpIds = new Set(ARP_PARAMS.map(p => `arp:${p.id}`));
+        const validSynthIds = new Set([...ADSR_DEFS.map(a => a.id), ...getCurrentEngine().params.map(p => p.id)]);
         state.mods.forEach(m => {
           if (m.target === "none" || validSynthIds.has(m.target)) return;
           if (mode === "turing" && m.target === "gateDensity") return;
@@ -4552,38 +4905,84 @@ registerProcessor("pcm-tap-processor", PcmTapProcessor);
       function selectEngine(newId) {
         if (!ENGINES[newId]) return;
         state.engineId = newId;
+        protectMode = false;
         if (ctx) activateEngineRouting(newId);
-        const validIds = new Set(["none", ...(state.seqMode === "turing" ? ["gateDensity"] : ARP_PARAMS.map(p => `arp:${p.id}`)), ...getCurrentEngine().params.map(p => p.id)]);
+        const validIds = new Set([
+          "none",
+          ...(state.seqMode === "turing" ? ["gateDensity"] : ARP_PARAMS.map(p => `arp:${p.id}`)),
+          ...ADSR_DEFS.map(a => a.id),
+          ...getCurrentEngine().params.map(p => p.id)
+        ]);
         state.mods.forEach(m => { if (!validIds.has(m.target)) m.target = "none"; });
         document.getElementById("synthPage").scrollTop = 0;
         buildSynthUI(); buildModulators(); syncAllSliderVisuals(); applySynthParams(); scheduleSessionSave();
       }
 
-      function sliderBlockHTML(p) {
+      function sliderBlockHTML(p, val) {
+        const protMap = state.protectedParams[state.engineId] || {};
+        const isProt = !!protMap[p.id];
         const centerMark = p.bipolarMark ? `<div class="slider-center-mark"></div>` : "";
         const bipolarAttr = p.bipolarMark ? `data-bipolar="1"` : "";
+        const cls = `slider-block${isProt ? " is-protected" : ""}${protectMode ? " protect-picking" : ""}`;
         return `
-          <div class="slider-block">
-            <div class="slider-header"><span class="label-txt">${p.label}</span><span class="slider-val" id="val-${p.id}">${p.fmt(p.val)}</span></div>
-            <div class="slider-track" data-slider="syn-${p.id}" ${bipolarAttr}><div class="slider-rail">${centerMark}<div class="slider-fill"></div><div class="slider-mod-dot" id="mod-dot-${p.id}"></div><div class="slider-thumb"></div></div></div>
+          <div class="${cls}" data-lock-param="${p.id}">
+            <div class="slider-header">
+              <div class="slider-label-left">
+                ${isProt ? `<span class="protect-badge">🔒</span>` : ""}
+                <span class="label-txt">${p.label}</span>
+              </div>
+              <span class="slider-val" id="val-${p.id}">${p.fmt(val)}</span>
+            </div>
+            <div class="slider-track" data-slider="syn-${p.id}" ${bipolarAttr}>
+              <div class="slider-rail">${centerMark}<div class="slider-fill"></div><div class="slider-mod-dot" id="mod-dot-${p.id}"></div><div class="slider-thumb"></div></div>
+            </div>
           </div>`;
       }
 
       function buildSynthUI() {
-        const eng = getCurrentEngine(), granTop = document.getElementById("granularTop"), pickers = document.getElementById("granularPickers"), container = document.getElementById("synthSliders");
-        pickers.innerHTML = ""; container.innerHTML = "";
-        document.getElementById("paramCountReadout").textContent = `${eng.params.length}p`;
-        if (eng.id === "granular") {
-          granTop.classList.add("visible");
-          eng.params.forEach(p => {
-            if (p.picker) pickers.insertAdjacentHTML("beforeend", sliderBlockHTML(p));
-            else { if (p.group) container.insertAdjacentHTML("beforeend", `<div class="synth-divider">${p.group}</div>`); container.insertAdjacentHTML("beforeend", sliderBlockHTML(p)); }
-          });
-          drawGranularCanvas(performance.now());
-        } else {
-          granTop.classList.remove("visible");
-          eng.params.forEach(p => { if (p.group) container.insertAdjacentHTML("beforeend", `<div class="synth-divider">${p.group}</div>`); container.insertAdjacentHTML("beforeend", sliderBlockHTML(p)); });
+        const eng = getCurrentEngine();
+        const adsrEl = document.getElementById("adsrSliders");
+        const container = document.getElementById("synthSliders");
+        const protMap = state.protectedParams[state.engineId] || {};
+        const protCount = Object.values(protMap).filter(Boolean).length;
+
+        const lockBtn = document.getElementById("protectModeBtn");
+        const adsrHead = document.getElementById("adsrHeadTitle");
+        if (lockBtn) {
+          lockBtn.classList.toggle("active", protectMode);
+          lockBtn.textContent = protectMode ? "done 🔒" : (protCount > 0 ? `🔒 lock (${protCount})` : "🔒 lock");
         }
+        if (adsrHead) {
+          adsrHead.textContent = protectMode ? "tap param to lock" : "adsr envelope";
+        }
+
+        adsrEl.innerHTML = "";
+        ADSR_DEFS.forEach(ad => {
+          adsrEl.insertAdjacentHTML("beforeend", sliderBlockHTML(ad, eng.adsr[ad.id]));
+        });
+
+        container.innerHTML = "";
+        document.getElementById("paramCountReadout").textContent = `${eng.params.length + 4}p`;
+        eng.params.forEach(p => {
+          if (p.group) container.insertAdjacentHTML("beforeend", `<div class="synth-divider">${p.group}</div>`);
+          container.insertAdjacentHTML("beforeend", sliderBlockHTML(p, p.val));
+        });
+
+        if (protectMode) {
+          document.querySelectorAll("#synthPage [data-lock-param]").forEach(block => {
+            block.addEventListener("click", e => {
+              e.preventDefault();
+              e.stopPropagation();
+              const pid = block.dataset.lockParam;
+              if (!state.protectedParams[state.engineId]) state.protectedParams[state.engineId] = {};
+              state.protectedParams[state.engineId][pid] = !state.protectedParams[state.engineId][pid];
+              buildSynthUI();
+              syncAllSliderVisuals();
+              scheduleSessionSave();
+            });
+          });
+        }
+
         document.getElementById("modEngineLabel").textContent = eng.short.toLowerCase();
       }
 
@@ -4593,11 +4992,13 @@ registerProcessor("pcm-tap-processor", PcmTapProcessor);
           ? `<option value="gateDensity">GATE DENSITY</option>`
           : ARP_PARAMS.map(p => `<option value="arp:${p.id}">ARP: ${p.label.toUpperCase()}</option>`).join("");
 
+        const adsrOpts = ADSR_DEFS.map(a => `<option value="${a.id}">ENV: ${a.label.toUpperCase()}</option>`).join("");
+
         state.mods.forEach((mod, i) => {
           const card = document.createElement("div"); card.className = "mod-card";
           const waveBtns = WAVEFORMS.map(w => `<button class="wave-btn ${mod.wave === w ? "active" : ""}" data-mod-wave="${i}:${w}">${w}</button>`).join("");
           const divOpts = DIVISIONS.map((d, di) => `<option value="${di}" ${mod.divIndex === di ? "selected" : ""}>${d.label}</option>`).join("");
-          const targetOpts = `<option value="none">NONE</option>` + seqOpts + eng.params.map(p => `<option value="${p.id}">${p.label.toUpperCase()}</option>`).join("");
+          const targetOpts = `<option value="none">NONE</option>` + seqOpts + adsrOpts + eng.params.map(p => `<option value="${p.id}">${p.label.toUpperCase()}</option>`).join("");
           const amt = Number.isFinite(mod.amount) ? mod.amount : 0; mod.amount = amt;
           const normAmt = (amt + 1) / 2;
 
@@ -4894,7 +5295,11 @@ registerProcessor("pcm-tap-processor", PcmTapProcessor);
           else if (id.startsWith("trk-drift-")) setSliderVisual(track, (tracks[Number(id.slice(10))].phaseDrift / 0.06 + 1) / 2);
           else if (id.startsWith("fx-")) { const f = FX_PARAMS.find(x => x.id === id.slice(3)); if (f) setSliderVisual(track, f.val); }
           else if (id.startsWith("arp-")) { const p = ARP_PARAMS.find(x => x.id === id.slice(4)); if (p) setSliderVisual(track, p.val); }
-          else if (id.startsWith("syn-")) { const p = getCurrentEngine().params.find(x => x.id === id.slice(4)); if (p) setSliderVisual(track, p.val); }
+          else if (id.startsWith("syn-")) {
+            const pid = id.slice(4), eng = getCurrentEngine();
+            if (eng.adsr && pid in eng.adsr) setSliderVisual(track, eng.adsr[pid]);
+            else { const p = eng.params.find(x => x.id === pid); if (p) setSliderVisual(track, p.val); }
+          }
           else if (id.startsWith("mod-")) { const m = state.mods[Number(id.slice(4))]; if (m) setSliderVisual(track, (m.amount + 1) / 2); }
         });
       }
@@ -4938,11 +5343,19 @@ registerProcessor("pcm-tap-processor", PcmTapProcessor);
           const p = ARP_PARAMS.find(s => s.id === id.slice(4));
           if (p) { p.val = n; document.getElementById(`val-arp-${p.id}`).textContent = p.fmt(n); if (state.seqMode === "arp") renderMatrix(); }
         } else if (id.startsWith("syn-")) {
-          const p = getCurrentEngine().params.find(s => s.id === id.slice(4));
-          if (p) {
-            p.val = (p.bipolarMark && Math.abs(n - 0.5) < 0.03) ? 0.5 : n;
-            document.getElementById(`val-${p.id}`).textContent = p.fmt(p.val);
+          const pid = id.slice(4), eng = getCurrentEngine();
+          const ad = ADSR_DEFS.find(a => a.id === pid);
+          if (ad) {
+            eng.adsr[pid] = n;
+            document.getElementById(`val-${pid}`).textContent = ad.fmt(n);
             applySynthParams();
+          } else {
+            const p = eng.params.find(s => s.id === pid);
+            if (p) {
+              p.val = (p.bipolarMark && Math.abs(n - 0.5) < 0.03) ? 0.5 : n;
+              document.getElementById(`val-${p.id}`).textContent = p.fmt(p.val);
+              applySynthParams();
+            }
           }
         } else if (id.startsWith("mod-")) {
           const idx = Number(id.slice(4)), amt = n * 2 - 1;
@@ -4979,6 +5392,7 @@ registerProcessor("pcm-tap-processor", PcmTapProcessor);
         if (ctx && ctx.state !== "running") ensureAudioResumed();
         const track = e.target.closest(".slider-track, .vslider-track");
         if (!track || !track.dataset.slider) return;
+        if (protectMode && track.dataset.slider.startsWith("syn-")) return;
         e.preventDefault(); e.stopPropagation();
         activeSlider = { track, id: track.dataset.slider, pointerId: e.pointerId };
         try { track.setPointerCapture(e.pointerId); } catch (_) {}
@@ -5099,14 +5513,50 @@ registerProcessor("pcm-tap-processor", PcmTapProcessor);
         });
       });
 
+      document.getElementById("protectModeBtn").addEventListener("click", () => {
+        protectMode = !protectMode;
+        buildSynthUI();
+        syncAllSliderVisuals();
+      });
+
+      document.getElementById("resetEngineBtn").addEventListener("click", () => {
+        const eng = getCurrentEngine();
+        const protMap = state.protectedParams[state.engineId] || {};
+        ADSR_DEFS.forEach(ad => {
+          if (!protMap[ad.id]) eng.adsr[ad.id] = DEFAULT_ADSR_VALS[state.engineId][ad.id];
+        });
+        eng.params.forEach(p => {
+          if (!protMap[p.id]) p.val = DEFAULT_ENGINE_VALS[state.engineId][p.id];
+        });
+        buildSynthUI();
+        syncAllSliderVisuals();
+        applySynthParams();
+        scheduleSessionSave();
+      });
+
       document.getElementById("randomizeBtn").addEventListener("click", () => {
         const isWt = state.engineId === "wtdrums";
-        getCurrentEngine().params.forEach(p => {
+        const eng = getCurrentEngine();
+        const protMap = state.protectedParams[state.engineId] || {};
+
+        ADSR_DEFS.forEach(ad => {
+          if (protMap[ad.id]) return;
+          let v = Math.random();
+          if (ad.id === "attack") v = isWt ? (Math.random() < 0.8 ? 0 : Math.random() * 0.18) : Math.pow(Math.random(), 2.2) * 0.42;
+          if (ad.id === "decay") v = 0.14 + Math.random() * 0.68;
+          if (ad.id === "sustain") v = isWt ? (Math.random() < 0.75 ? 0 : Math.random() * 0.35) : Math.random() * 0.68;
+          if (ad.id === "release") v = 0.12 + Math.random() * 0.58;
+          eng.adsr[ad.id] = v;
+          const track = document.querySelector(`[data-slider="syn-${ad.id}"]`); if (track) setSliderVisual(track, v);
+          const lbl = document.getElementById(`val-${ad.id}`); if (lbl) lbl.textContent = ad.fmt(v);
+        });
+
+        eng.params.forEach(p => {
+          if (protMap[p.id]) return;
           let v = Math.random();
           if (isWt) {
             if (p.id === "basePitch") v = 0.08 + Math.random() * 0.55;
             if (p.id === "pitchDecay") v = 0.08 + Math.random() * 0.48;
-            if (p.id === "decay") v = 0.12 + Math.random() * 0.55;
             if (p.id === "noiseMix") v = Math.random() * 0.65;
             if (p.id === "noiseDecay") v = 0.05 + Math.random() * 0.52;
             if (p.id === "cutoff") v = 0.35 + Math.random() * 0.65;
@@ -5114,7 +5564,6 @@ registerProcessor("pcm-tap-processor", PcmTapProcessor);
             if (p.id === "fold") v = Math.random() * 0.62;
             if (p.id === "fmAmt") v = Math.random() * 0.68;
           } else {
-            if (p.id === "attack") v = Math.pow(Math.random(), 2.2) * 0.45;
             if (p.id === "cutoff") v = 0.30 + Math.random() * 0.70;
             if (p.id === "resonance") v = Math.random() * 0.55;
             if (p.id === "fold" || p.id === "timbre") v = Math.random() * 0.65;
@@ -5124,22 +5573,12 @@ registerProcessor("pcm-tap-processor", PcmTapProcessor);
             if (p.id === "noise" || p.id === "noiseTail") v = Math.random() * 0.16;
             if (p.id === "glide") v = Math.random() * 0.30;
             if (p.id === "osc1Level" || p.id === "osc2Level") v = 0.45 + Math.random() * 0.55;
-            if (p.id === "span") v = 0.14 + Math.random() * 0.76;
-            if (p.id === "pitch") v = 0.28 + Math.random() * 0.44;
-            if (p.id === "pitchTrack") v = 0.35 + Math.random() * 0.65;
           }
           p.val = v;
           const track = document.querySelector(`[data-slider="syn-${p.id}"]`); if (track) setSliderVisual(track, v);
           const lbl = document.getElementById(`val-${p.id}`); if (lbl) lbl.textContent = p.fmt(v);
         });
         applySynthParams(); scheduleSessionSave();
-      });
-
-      document.getElementById("micSampleBtn").addEventListener("click", sampleMicOneBar);
-      document.getElementById("genSampleBtn").addEventListener("click", () => {
-        if (!ctx) initAudio();
-        generateOneBarBuffer(state.tempo);
-        document.getElementById("granStatus").textContent = `1-bar · ${Math.max(0.8, Math.min(6.0, (4 * 60) / state.tempo)).toFixed(2)}s`;
       });
 
       document.getElementById("recBtn").addEventListener("click", () => toggleRecording(false));
@@ -5202,7 +5641,7 @@ registerProcessor("pcm-tap-processor", PcmTapProcessor);
       const supMime = pickSupportedMime();
       document.getElementById("recStatus").textContent = supMime ? `ready · ${supMime.includes("webm") ? "webm" : "mp4"}` : "no recorder";
 
-restoreSessionState();
+      restoreSessionState();
       document.getElementById("val-tempo").textContent = `${state.tempo} BPM`;
       document.getElementById("val-drift").textContent = `${Math.round(state.drift * 100)}%`;
       document.getElementById("val-gate").textContent = `${Math.round(state.gateDensity * 100)}%`;
